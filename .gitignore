@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build & Release artifacts
+dist/
+dist-electron/
+release/
+
+# Local secrets, encrypted vaults, user state & environment variables
+.env
+.env.*
+*.dat
+*.key
+*.pem
+oracle-state.json
+oracle-vault.dat
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
