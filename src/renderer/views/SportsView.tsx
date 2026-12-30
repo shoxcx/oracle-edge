@@ -51,13 +51,17 @@ const ALL_SPORTS: SportKey[] = ['FOOT', 'BASKET', 'NHL', 'NFL', 'RUGBY', 'TENNIS
 type SportsModeTab = 'COMBINES' | 'CUSTOM_BUILDER' | 'COMPARATOR' | 'MATCHS';
 type ScheduleFilter = 'ALL' | 'TONIGHT' | 'LIVE_NOW' | 'UPCOMING';
 
-const MARKET_CAT_OPTIONS: Array<{ key: 'ALL' | SportMarketCategory; label: string }> = [
+type MarketOrComboFilter = 'ALL' | SportMarketCategory | 'ODD_OVER_100' | 'LEGS_8_PLUS';
+
+const MARKET_CAT_OPTIONS: Array<{ key: MarketOrComboFilter; label: string }> = [
   { key: 'ALL', label: 'Tous types de paris' },
   { key: 'VICTORY', label: 'Victoire (1X2 / ML)' },
   { key: 'DOUBLE_CHANCE', label: 'Double Chance (1X / X2)' },
   { key: 'GOALS_TOTAL', label: 'Plus / Moins Buts & Pts' },
   { key: 'BTTS', label: 'Les 2 équipes marquent' },
   { key: 'HANDICAP', label: 'Handicap / Spread' },
+  { key: 'ODD_OVER_100', label: '🔥 Combinés Cote > 100 (@100+)' },
+  { key: 'LEGS_8_PLUS', label: '🎯 Combinés 8+ Matchs' },
 ];
 
 interface CustomLegItem {
@@ -79,8 +83,16 @@ export const SportsView: React.FC<SportsViewProps> = ({
   const [tonightOnly, setTonightOnly] = useState<boolean>(false);
   const [minPlusValuePct, setMinPlusValuePct] = useState<number>(15);
   const [onlySafe45, setOnlySafe45] = useState<boolean>(false);
-  const [marketCatFilter, setMarketCatFilter] = useState<'ALL' | SportMarketCategory>('ALL');
+  const [marketCatFilter, setMarketCatFilter] = useState<MarketOrComboFilter>('ALL');
   const [sportSearch, setSportSearch] = useState('');
+
+  function handleMarketCatChange(nextVal: MarketOrComboFilter) {
+    setMarketCatFilter(nextVal);
+    if (nextVal === 'ODD_OVER_100' || nextVal === 'LEGS_8_PLUS') {
+      // Mathematically @100+ or 8+ legs cannot be >= 45% win -> auto-clear Safe 45% so user sees all matching combos immediately!
+      setOnlySafe45(false);
+    }
+  }
 
   // Match tab filters
   const [sportFilter, setSportFilter] = useState<'ALL' | SportKey>('ALL');
@@ -172,7 +184,11 @@ export const SportsView: React.FC<SportsViewProps> = ({
     return dynamicParlays.filter((p) => {
       if (p.plusValuePct < minPlusValuePct) return false;
       if (onlySafe45 && p.effectiveWinProbWithPerksPct < 45) return false;
-      if (marketCatFilter !== 'ALL') {
+      if (marketCatFilter === 'ODD_OVER_100') {
+        if (p.combinedOdds < 100) return false;
+      } else if (marketCatFilter === 'LEGS_8_PLUS') {
+        if (p.legs.length < 8) return false;
+      } else if (marketCatFilter !== 'ALL') {
         const allMatch = p.legs.every((l) => l.marketCategory === marketCatFilter);
         if (!allMatch) return false;
       }
@@ -190,9 +206,12 @@ export const SportsView: React.FC<SportsViewProps> = ({
     });
   }, [dynamicParlays, minPlusValuePct, onlySafe45, marketCatFilter, sportSearch]);
 
+  const singleMarketCat: 'ALL' | SportMarketCategory =
+    marketCatFilter === 'ODD_OVER_100' || marketCatFilter === 'LEGS_8_PLUS' ? 'ALL' : marketCatFilter;
+
   function getDisplayedPick(fx: SportFixtureAnalysis): BettingMarketPick {
-    if (marketCatFilter === 'ALL') return fx.bestPick;
-    return fx.allPicks.find((p) => p.marketCategory === marketCatFilter) || fx.bestPick;
+    if (singleMarketCat === 'ALL') return fx.bestPick;
+    return fx.allPicks.find((p) => p.marketCategory === singleMarketCat) || fx.bestPick;
   }
 
   const filteredMatches = useMemo(() => {
@@ -204,7 +223,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
         if (scheduleFilter === 'LIVE_NOW' && !dtInfo.isLive) return false;
         if (scheduleFilter === 'TONIGHT' && !dtInfo.isTonight) return false;
         if (scheduleFilter === 'UPCOMING' && dtInfo.isLive) return false;
-        if (marketCatFilter !== 'ALL' && !fx.allPicks.some((p) => p.marketCategory === marketCatFilter)) {
+        if (singleMarketCat !== 'ALL' && !fx.allPicks.some((p) => p.marketCategory === singleMarketCat)) {
           return false;
         }
         if (onlyValueBets && !getDisplayedPick(fx).isValueBet) return false;
@@ -555,7 +574,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
                 <span className="text-xs text-zinc-400">Type de pari :</span>
                 <select
                   value={marketCatFilter}
-                  onChange={(e) => setMarketCatFilter(e.target.value as any)}
+                  onChange={(e) => handleMarketCatChange(e.target.value as MarketOrComboFilter)}
                   className="bg-transparent text-xs font-bold text-white focus:outline-none"
                 >
                   {MARKET_CAT_OPTIONS.map((o) => (
@@ -616,6 +635,14 @@ export const SportsView: React.FC<SportsViewProps> = ({
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.08] text-zinc-200 text-[11px] font-bold">
+                              {parlay.legs.length} matchs
+                            </span>
+                            {parlay.combinedOdds >= 100 && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/45 text-orange-200 text-[11px] font-extrabold">
+                                🔥 COTE 100+
+                              </span>
+                            )}
                             {isSafeZone && (
                               <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
                                 ✓ SAFE ≥ 45%
@@ -1157,11 +1184,11 @@ export const SportsView: React.FC<SportsViewProps> = ({
                 </button>
               ))}
               <select
-                value={marketCatFilter}
-                onChange={(e) => setMarketCatFilter(e.target.value as any)}
+                value={singleMarketCat}
+                onChange={(e) => handleMarketCatChange(e.target.value as MarketOrComboFilter)}
                 className="px-3 py-1.5 rounded-full bg-[#191B24] border border-white/10 text-xs font-bold text-white"
               >
-                {MARKET_CAT_OPTIONS.map((o) => (
+                {MARKET_CAT_OPTIONS.filter((o) => o.key !== 'ODD_OVER_100' && o.key !== 'LEGS_8_PLUS').map((o) => (
                   <option key={o.key} className="bg-[#12131A]" value={o.key}>
                     {o.label}
                   </option>
@@ -1255,9 +1282,9 @@ export const SportsView: React.FC<SportsViewProps> = ({
                     activeMatch.statusDetail
                   );
                   const visiblePicks =
-                    marketCatFilter === 'ALL'
+                    singleMarketCat === 'ALL'
                       ? activeMatch.allPicks
-                      : activeMatch.allPicks.filter((p) => p.marketCategory === marketCatFilter);
+                      : activeMatch.allPicks.filter((p) => p.marketCategory === singleMarketCat);
 
                   return (
                     <>

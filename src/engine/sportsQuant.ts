@@ -1502,6 +1502,180 @@ export function generateSmartParlays(
     'Avertissement transparence : à 6 matchs la probabilité de perte dépasse 85-95%. Jouez uniquement une micro-mise.'
   );
 
+  // --- DEDICATED 8+ MATCHES & ODDS > 100 COMBINÉS (Requested Mega / High-Odds Filters) ---
+  const allMatchSafeishPool = pool
+    .map((fx) => {
+      const p = [...fx.allPicks]
+        .filter((x) => x.bookmakerOdds >= 1.25 && x.modelProbability >= 45)
+        .sort((a, b) => b.modelProbability * 0.6 + b.reliabilityScore * 0.4 - (a.modelProbability * 0.6 + a.reliabilityScore * 0.4))[0] || fx.bestPick;
+      return { fx, pick: p };
+    })
+    .sort((a, b) => b.pick.modelProbability - a.pick.modelProbability);
+
+  const allMatchMediumOddsPool = pool
+    .map((fx) => {
+      const p = [...fx.allPicks]
+        .filter((x) => x.bookmakerOdds >= 1.72 && x.bookmakerOdds <= 4.2 && x.modelProbability >= 26)
+        .sort(
+          (a, b) =>
+            b.modelProbability * 0.55 +
+            b.expectedValuePct * 1.2 +
+            b.reliabilityScore * 0.25 -
+            (a.modelProbability * 0.55 + a.expectedValuePct * 1.2 + a.reliabilityScore * 0.25)
+        )[0] || [...fx.allPicks].sort((a, b) => b.bookmakerOdds - a.bookmakerOdds)[0];
+      return p ? { fx, pick: p } : null;
+    })
+    .filter((x): x is { fx: SportFixtureAnalysis; pick: BettingMarketPick } => x !== null)
+    .sort((a, b) => b.pick.modelProbability * b.pick.bookmakerOdds - a.pick.modelProbability * a.pick.bookmakerOdds);
+
+  const allMatchVictoryPool = pool
+    .map((fx) => {
+      const p = [...fx.allPicks]
+        .filter((x) => x.marketCategory === 'VICTORY' && !x.selection.includes('Nul') && x.bookmakerOdds >= 1.35)
+        .sort((a, b) => b.modelProbability * 0.65 + b.expectedValuePct * 0.35 - (a.modelProbability * 0.65 + a.expectedValuePct * 0.35))[0];
+      return p ? { fx, pick: p } : null;
+    })
+    .filter((x): x is { fx: SportFixtureAnalysis; pick: BettingMarketPick } => x !== null)
+    .sort((a, b) => b.pick.modelProbability - a.pick.modelProbability);
+
+  const allMatchVictoryOddsPool = pool
+    .map((fx) => {
+      const p = [...fx.allPicks]
+        .filter((x) => x.marketCategory === 'VICTORY' && x.bookmakerOdds >= 1.75 && x.modelProbability >= 24)
+        .sort((a, b) => b.modelProbability * b.bookmakerOdds - a.modelProbability * a.bookmakerOdds)[0];
+      return p ? { fx, pick: p } : null;
+    })
+    .filter((x): x is { fx: SportFixtureAnalysis; pick: BettingMarketPick } => x !== null)
+    .sort((a, b) => b.pick.modelProbability - a.pick.modelProbability);
+
+  const allMatchGoalsOddsPool = pool
+    .map((fx) => {
+      const p = [...fx.allPicks]
+        .filter((x) => (x.marketCategory === 'GOALS_TOTAL' || x.marketCategory === 'BTTS') && x.bookmakerOdds >= 1.65)
+        .sort((a, b) => b.modelProbability * b.bookmakerOdds - a.modelProbability * a.bookmakerOdds)[0];
+      return p ? { fx, pick: p } : null;
+    })
+    .filter((x): x is { fx: SportFixtureAnalysis; pick: BettingMarketPick } => x !== null)
+    .sort((a, b) => b.pick.modelProbability - a.pick.modelProbability);
+
+  function buildUntilOdds(
+    list: Array<{ fx: SportFixtureAnalysis; pick: BettingMarketPick }>,
+    minOdds: number,
+    minLegs: number,
+    maxLegs: number,
+    offset = 0
+  ) {
+    if (list.length < minLegs) return [];
+    const shifted = list.slice(offset % list.length).concat(list.slice(0, offset % list.length));
+    const out: Array<{ fx: SportFixtureAnalysis; pick: BettingMarketPick }> = [];
+    const used = new Set<string>();
+    let prod = 1;
+    for (const item of shifted) {
+      if (out.length >= maxLegs) break;
+      if (used.has(item.fx.id)) continue;
+      out.push(item);
+      used.add(item.fx.id);
+      prod *= item.pick.bookmakerOdds;
+      if (out.length >= minLegs && prod >= minOdds) break;
+    }
+    if (out.length < minLegs || prod < minOdds) return [];
+    return out;
+  }
+
+  // 8+ Match Combinés (8, 9, 10, 12 legs)
+  addProposal(
+    'parlay-8-safe',
+    'BOLD',
+    'Méga 8 Matchs — Favoris Optimisés',
+    '8 sélections haute probabilité sur matchs distincts + éligible Combo Booster max.',
+    pickSlice(allMatchSafeishPool, 8, 0, true),
+    0.5,
+    '8 matchs : forte variance malgré les favoris. Jouez uniquement une micro-mise (1–2 €) avec Combo Booster.'
+  );
+  addProposal(
+    'parlay-8-vic',
+    'BOLD',
+    'Méga 8 Matchs — 100% Victoires (2 Buts = Win)',
+    '8 victoires directes multi-sports maximisant les paiements anticipés Winamax/Betclic.',
+    pickSlice(allMatchVictoryPool, 8, 0, true),
+    0.5,
+    '8 matchs 100% victoires : bénéficie du Combo Booster + des paiements anticipés.'
+  );
+  addProposal(
+    'parlay-9-odd100',
+    'BOLD',
+    'Méga 9 Matchs — Grosse Cote @100+',
+    '9 rencontres équilibrées dépassant la cote 100 avec bonus combiné maximal.',
+    buildUntilOdds(allMatchMediumOddsPool, 100, 9, 10, 0),
+    0.4,
+    'Ticket jackpot 9 matchs (cote > 100) : probabilité faible assumée en transparence, micro-mise fun uniquement.'
+  );
+  addProposal(
+    'parlay-10-mega',
+    'BOLD',
+    'Super Combiné 10 Matchs — Multi-Sports',
+    '10 rencontres sélectionnées sur les plus hautes fiabilités disponibles.',
+    pickSlice(allMatchSafeishPool, 10, 1, true),
+    0.4,
+    '10 sélections : déclenche les paliers Combo Booster / Multi+ élevés. Micro-mise uniquement.'
+  );
+  addProposal(
+    'parlay-12-ultra',
+    'BOLD',
+    'Ultra Combiné 12 Matchs — Jackpot',
+    '12 matchs réels panachés pour un gain potentiel massif sur micro-mise.',
+    pickSlice(allMatchSafeishPool, 12, 0, true),
+    0.3,
+    '12 sélections : très haute variance (risque de perte > 98%). Réservé au fun en micro-mise.'
+  );
+
+  // Dedicated Odds > 100 Combinés (minimum legs needed to cross @100!)
+  addProposal(
+    'parlay-odd100-opt',
+    'BOLD',
+    'Cote > 100 #1 — Probabilité Maximisée',
+    'Atteint la cote 100+ avec le nombre minimal de matchs pour préserver la meilleure probabilité.',
+    buildUntilOdds(allMatchMediumOddsPool, 100, 5, 10, 0),
+    0.4,
+    'Optimisé mathématiquement pour franchir @100 avec le moins de jambes possible. Micro-mise (1–2 €).'
+  );
+  addProposal(
+    'parlay-odd100-value',
+    'BOLD',
+    'Cote > 100 #2 — Chasseur Value +EV',
+    'Assemble les meilleurs edges +EV jusqu’à franchir la barre des @100.',
+    buildUntilOdds(valuePool.length >= 5 ? valuePool : allMatchMediumOddsPool, 100, 5, 10, 0),
+    0.4,
+    'Cote > 100 orientée +EV : espérance théorique maximisée, variance extrême.'
+  );
+  addProposal(
+    'parlay-odd100-vic',
+    'BOLD',
+    'Cote > 100 #3 — Spécial Victoires & Early Payout',
+    'Ticket @100+ exclusivement en choix de victoire (éligible 2 buts d’avance / +20 pts NBA).',
+    buildUntilOdds(allMatchVictoryOddsPool, 100, 5, 10, 0),
+    0.4,
+    'Profitez des paiements anticipés sur les victoires pour sécuriser des jambes de votre @100+.'
+  );
+  addProposal(
+    'parlay-odd100-goals',
+    'BOLD',
+    'Cote > 100 #4 — Spécial Buts & Totaux',
+    'Franchit @100 uniquement sur les marchés Over/Under Buts & Points.',
+    buildUntilOdds(allMatchGoalsOddsPool, 100, 6, 11, 0),
+    0.4,
+    '100% indépendant du vainqueur, basé sur Poisson xG et rythmes NBA/NHL.'
+  );
+  addProposal(
+    'parlay-odd250-8plus',
+    'BOLD',
+    'Méga Jackpot Cote > 250 (8+ Matchs)',
+    'Au moins 8 sélections dépassant @250 de cote cumulée — éligible Booster maximum.',
+    buildUntilOdds(allMatchMediumOddsPool, 250, 8, 12, 2),
+    0.3,
+    'Ticket extrême @250+ sur 8+ matchs : micro-mise uniquement (≤ 1 € à 2 €).'
+  );
+
   // Sort proposals cleanly: highest-reliability safe & strong-value combos first
   return proposals.sort(
     (a, b) =>
