@@ -39,6 +39,8 @@ const api: OracleDesktopAPI = {
   saveVaultCredentials: (patch: VaultCredentialsInput) => ipcRenderer.invoke('oracle:saveVaultCredentials', patch),
   testBrokerConnection: (target) => ipcRenderer.invoke('oracle:testBrokerConnection', target),
   exportReport: () => ipcRenderer.invoke('oracle:exportReport'),
+  refreshNews: () => ipcRenderer.invoke('oracle:refreshNews'),
+  openExternalUrl: (url: string) => ipcRenderer.invoke('oracle:openExternalUrl', url),
   onSnapshotUpdate: (callback: (snapshot: AppSnapshot) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, snapshot: AppSnapshot) => callback(snapshot);
     ipcRenderer.on('oracle:snapshot', listener);

@@ -56,6 +56,8 @@ export interface OracleDesktopAPI {
     target: 'ALPACA_PAPER' | 'ALPACA_LIVE' | 'BINANCE_TESTNET' | 'BINANCE_LIVE' | 'IBKR' | 'ODDS_API' | 'FINNHUB'
   ) => Promise<BrokerTestResult>;
   exportReport: () => Promise<{ ok: boolean; path?: string; message: string }>;
+  refreshNews: () => Promise<AppSnapshot>;
+  openExternalUrl: (url: string) => Promise<boolean>;
   onSnapshotUpdate: (callback: (snapshot: AppSnapshot) => void) => () => void;
 }
 

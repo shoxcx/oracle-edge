@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import {
   AppSnapshot,
@@ -9,6 +9,7 @@ import {
   GoalPlanInput,
   MarketPackageProposal,
   MarketRecommendation,
+  NewsFeedSnapshot,
   SmartParlayProposal,
   SportFixtureAnalysis,
   UpdateStatusInfo,
@@ -19,6 +20,7 @@ import { analyzeMarketAsset } from '../engine/marketQuant';
 import { generateMarketPackages } from '../engine/marketPackages';
 import { fetchAllSportsFixtures, RawSportFixture } from '../engine/sportsData';
 import { analyzeSportFixture, evaluateCustomParlay, generateSmartParlays } from '../engine/sportsQuant';
+import { fetchLiveNewsAndInjuries } from '../engine/newsData';
 import { getBookmakerProfile } from '../engine/bookmakers';
 import { buildGoalPlan } from '../engine/goalOptimizer';
 import {
@@ -51,9 +53,17 @@ let latestMarketPackages: MarketPackageProposal[] = [];
 let latestRawSports: RawSportFixture[] = [];
 let latestSports: SportFixtureAnalysis[] = [];
 let latestParlays: SmartParlayProposal[] = [];
+let latestNews: NewsFeedSnapshot = {
+  items: [],
+  injuries: [],
+  lastUpdated: 0,
+  sourcesActive: [],
+};
 let isScanning = false;
+let isNewsRefreshing = false;
 let lastScanAt: number | null = null;
 let lastMarketFullScanAt = 0;
+let lastNewsScanAt = 0;
 let nextScanAt: number | null = null;
 let scanTimer: NodeJS.Timeout | null = null;
 let updateStatus: UpdateStatusInfo = {
@@ -104,6 +114,7 @@ function getSnapshot(): AppSnapshot {
     marketPackages: latestMarketPackages,
     sports: latestSports,
     parlayProposals: latestParlays,
+    news: latestNews,
     updateStatus,
     watchlistCustomSymbols: state.watchlistCustomSymbols,
     config: state.config,
@@ -180,6 +191,11 @@ async function runFullScan(manualTrigger = false): Promise<AppSnapshot> {
     latestRawSports = rawSports;
     recomputeSportsFromRaw();
 
+    // Refresh live news & injuries asynchronously on boot, manual scan, or every 3 minutes
+    if (manualTrigger || latestNews.items.length === 0 || Date.now() - lastNewsScanAt >= 180_000) {
+      void refreshNewsFeed();
+    }
+
     const liveMktCount = latestMarkets.filter((m) => m.dataSource !== 'SIMULATED_FALLBACK').length;
     const liveSpCount = latestSports.filter((s) => s.dataSource !== 'SIMULATED_FALLBACK').length;
 
@@ -229,6 +245,25 @@ function recomputeSportsFromRaw() {
       return sb - sa;
     });
   latestParlays = generateSmartParlays(latestSports, effectiveSportBankroll, prefBm);
+}
+
+async function refreshNewsFeed(): Promise<AppSnapshot> {
+  if (isNewsRefreshing) return getSnapshot();
+  isNewsRefreshing = true;
+  try {
+    latestNews = await fetchLiveNewsAndInjuries(
+      latestMarkets,
+      latestSports,
+      state.watchlistCustomSymbols
+    );
+    lastNewsScanAt = Date.now();
+    broadcastSnapshot();
+  } catch {
+    // Non-fatal
+  } finally {
+    isNewsRefreshing = false;
+  }
+  return getSnapshot();
 }
 
 function createWindow() {
@@ -1002,6 +1037,18 @@ function registerIpcHandlers() {
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
     return { ok: true, path: filePath, message: `Rapport exporté vers ${filePath}` };
+  });
+
+  ipcMain.handle('oracle:refreshNews', async () => {
+    return refreshNewsFeed();
+  });
+
+  ipcMain.handle('oracle:openExternalUrl', async (_e, url: string) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
+      return false;
+    }
+    await shell.openExternal(url.trim());
+    return true;
   });
 }
 

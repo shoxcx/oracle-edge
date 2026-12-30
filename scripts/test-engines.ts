@@ -5,6 +5,7 @@ import { fetchAllSportsFixtures } from '../src/engine/sportsData';
 import { analyzeSportFixture, generateSmartParlays, isMatchTonight } from '../src/engine/sportsQuant';
 import { buildEveningBettingPlan, computeCompoundProjection, computeHedgePlan, scanArbitrageOpportunities } from '../src/engine/gainTools';
 import { buildGoalPlan } from '../src/engine/goalOptimizer';
+import { fetchLiveNewsAndInjuries } from '../src/engine/newsData';
 import { EMPTY_VAULT_SECRETS, evaluateAutoPilotCycle } from '../src/engine/brokerEngine';
 import { AutoPilotConfig } from '../src/shared/types';
 
@@ -153,6 +154,26 @@ async function main() {
     throw new Error('AutoPilot did not auto-stop on target reached!');
   }
   console.log('AutoPilot Target-Reached Guardrail: PASS');
+
+  console.log('\n=== 5. Testing Live News & Injuries Engine (Bourse CEO/Crash + Sports Blessures/Compos) ===');
+  const newsFeed = await fetchLiveNewsAndInjuries(analyzedMarkets, analyzedSports, []);
+  const bourseNews = newsFeed.items.filter((i) => i.domain === 'BOURSE' || i.domain === 'CRYPTO');
+  const sportNews = newsFeed.items.filter((i) => i.domain === 'SPORT');
+  const crashCeoNews = newsFeed.items.filter((i) => i.category === 'CRASH_CEO');
+  const injuryNews = newsFeed.items.filter((i) => i.category === 'INJURY' || i.category === 'LINEUP');
+  console.log(
+    `Live News: ${newsFeed.items.length} articles (Bourse/Crypto: ${bourseNews.length}, Sport: ${sportNews.length}, Chute/CEO: ${crashCeoNews.length}, Blessures/Compos: ${injuryNews.length}) | ESPN Official Injuries: ${newsFeed.injuries.length}`
+  );
+  console.log(`Active News Sources: ${newsFeed.sourcesActive.join(', ')}`);
+  for (const n of newsFeed.items.slice(0, 5)) {
+    console.log(`  [${n.domain.padEnd(6)}|${n.category.padEnd(12)}] ${n.title.slice(0, 88)} (${n.source})`);
+  }
+  for (const inj of newsFeed.injuries.slice(0, 3)) {
+    console.log(`  [INFIRMERIE ${inj.league}] ${inj.playerName} (${inj.team}) — ${inj.statusLabelFr}${inj.isPlayingSoon ? ' [MATCH BIENTÔT]' : ''}`);
+  }
+  if (newsFeed.items.length < 10) throw new Error('Expected >= 10 live news articles!');
+  if (newsFeed.injuries.length === 0) throw new Error('Expected live ESPN injuries!');
+
   console.log('\nALL ENGINE VERIFICATIONS PASSED!');
 }
 

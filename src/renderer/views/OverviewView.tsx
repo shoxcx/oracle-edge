@@ -1,25 +1,18 @@
 import React from 'react';
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
+  Bandage,
   Bot,
   Layers,
+  Newspaper,
   ShieldCheck,
   Sparkles,
   Target,
+  TrendingDown,
   TrendingUp,
   Trophy,
-  Wallet,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { AppSnapshot, MarketRecommendation, SportFixtureAnalysis } from '../../shared/types';
 import {
   ActionBadge,
@@ -107,16 +100,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => onNavigate('maximizer')}
-              className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition"
+              onClick={() => onNavigate('news')}
+              className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition flex items-center gap-1.5"
             >
-              Maximiseur &amp; Plan de Soirée →
+              <Newspaper className="w-3.5 h-3.5 text-orange-400" />
+              News &amp; Blessures Live ({snapshot.news?.items?.length || 0}) →
             </button>
             <button
               onClick={() => onNavigate('analytics')}
               className="px-4 py-2.5 rounded-full bg-transparent hover:bg-white/[0.06] border border-white/12 text-xs font-medium text-zinc-200 transition"
             >
-              Statistiques &amp; Graphiques
+              Statistiques Marchés
             </button>
           </div>
         </div>
@@ -386,39 +380,73 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Equity Curve + AutoPilot Strip */}
+      {/* Bottom Flash News & Injuries + AutoPilot Strip */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="panel-card p-6 xl:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#FF6B1A]" />
-              Évolution du Capital Total
-            </h3>
-            <span className="text-xs text-zinc-500 font-mono">Suivi continu</span>
+        <div className="panel-card p-6 xl:col-span-2 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Newspaper className="w-4 h-4 text-[#FF6B1A]" />
+                Flash News Live — Actions, CEO &amp; Blessures Sport
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Infos en direct susceptibles d&apos;impacter vos actions et vos paris aujourd&apos;hui.
+              </p>
+            </div>
+            <button
+              onClick={() => onNavigate('news')}
+              className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1 shrink-0"
+            >
+              Toutes les News <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={snapshot.equityHistory}>
-                <defs>
-                  <linearGradient id="solarEq" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#FF6B1A" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#FF6B1A" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="label" stroke="#52525B" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#52525B" fontSize={11} tickLine={false} axisLine={false} domain={['auto', 'auto']} tickFormatter={(v) => `${v}€`} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#111116',
-                    border: '1px solid rgba(255,107,26,0.35)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                  }}
-                />
-                <Area type="monotone" dataKey="totalEquityEur" name="Capital Total" stroke="#FF6B1A" strokeWidth={2.5} fill="url(#solarEq)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+
+          {(snapshot.news?.items || []).length === 0 ? (
+            <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-5 text-xs text-zinc-400">
+              Chargement des dernières actualités Bourse et infirmerie sportive en direct...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(snapshot.news?.items || []).slice(0, 4).map((item) => {
+                const isRisk = item.category === 'CRASH_CEO' || item.category === 'INJURY';
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onNavigate('news')}
+                    className="text-left rounded-2xl bg-black/35 hover:bg-white/[0.04] border border-white/[0.06] hover:border-orange-500/35 p-3.5 space-y-1.5 transition"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
+                          item.category === 'CRASH_CEO'
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : item.category === 'INJURY'
+                              ? 'bg-orange-500/20 text-orange-200'
+                              : item.category === 'EARNINGS_UP'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-white/[0.08] text-zinc-300'
+                        }`}
+                      >
+                        {item.category === 'CRASH_CEO' && <TrendingDown className="w-3 h-3" />}
+                        {item.category === 'INJURY' && <Bandage className="w-3 h-3" />}
+                        {item.domain === 'SPORT'
+                          ? item.sport
+                            ? `${SPORT_META[item.sport].emoji} ${SPORT_META[item.sport].label}`
+                            : 'Sport'
+                          : item.domain === 'CRYPTO'
+                            ? '₿ Crypto'
+                            : '📈 Bourse'}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 truncate">{item.source}</span>
+                    </div>
+                    <div className={`text-xs font-bold leading-snug line-clamp-2 ${isRisk ? 'text-white' : 'text-zinc-100'}`}>
+                      {item.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="panel-card p-6 flex flex-col justify-between">

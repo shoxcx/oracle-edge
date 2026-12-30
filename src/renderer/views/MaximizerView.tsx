@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   Calculator,
   Compass,
+  HelpCircle,
   Moon,
   Percent,
   Scale,
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  Zap,
 } from 'lucide-react';
 import {
   Area,
@@ -54,18 +54,18 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
   const [tonightOnly, setTonightOnly] = useState(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  // Hedge / Cashout Calculator state
+  // Secure-last-match Calculator state
   const [origStake, setOrigStake] = useState('25');
   const [origOdds, setOrigOdds] = useState('5.50');
   const [counterOdds, setCounterOdds] = useState('2.25');
   const [hedgeMode, setHedgeMode] = useState<'EQUAL_PROFIT' | 'RISK_FREE'>('EQUAL_PROFIT');
 
-  // Compound DCA state
+  // Savings / Compound state
   const [dcaInitial, setDcaInitial] = useState(Math.max(100, snapshot.config.budgetEur || 1000));
   const [dcaMonthly, setDcaMonthly] = useState(150);
   const [dcaYears, setDcaYears] = useState(3);
 
-  // Scaling-Out state
+  // Bourse 3-Step Profit Plan state
   const topBuyMarkets = useMemo(
     () =>
       snapshot.markets
@@ -130,9 +130,9 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
       <div className="panel-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           {[
-            { key: 'EVENING_HEDGE' as MaxTab, label: 'Plan de Soirée, Hedge & Arbitrage', icon: Zap },
-            { key: 'COMPOUND_SCALING' as MaxTab, label: 'Intérêts Composés & Prise de Profits Bourse', icon: TrendingUp },
-            { key: 'MONTE_CARLO' as MaxTab, label: 'Plan Objectif (Monte Carlo 2 000x)', icon: Compass },
+            { key: 'EVENING_HEDGE' as MaxTab, label: 'Outils Paris Sportifs (Plan du soir & Sécurisation)', icon: ShieldCheck },
+            { key: 'COMPOUND_SCALING' as MaxTab, label: 'Outils Bourse (Simulation & Vente en 3 étapes)', icon: TrendingUp },
+            { key: 'MONTE_CARLO' as MaxTab, label: 'Simulateur d’Objectif (€)', icon: Compass },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.key;
@@ -168,7 +168,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* TAB 1: EVENING BANKROLL PLANNER + HEDGE CALCULATOR + SUREBET RADAR  */}
+      {/* TAB 1: SPORTS TOOLS — PLAIN FRENCH, ZERO CONFUSING JARGON           */}
       {/* =================================================================== */}
       {tab === 'EVENING_HEDGE' && (
         <div className="space-y-6">
@@ -178,10 +178,10 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-[#FF6B1A]" />
-                  Plan de Mises Automatique — Maximiser votre Soirée
+                  Répartir son Budget Paris du Soir (Sans tout jouer sur un seul ticket)
                 </h2>
                 <p className="text-sm text-zinc-400 mt-1">
-                  Répartit automatiquement votre budget de session entre 1 Combiné Safe (≥45% win) et 2 Paris Simples haute fiabilité pour lisser la variance.
+                  Entre la somme que tu veux jouer ce soir : l&apos;IA la découpe automatiquement en 1 combiné prudent + 2 paris simples solides, et garde une petite réserve.
                 </p>
               </div>
 
@@ -194,10 +194,10 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                       : 'bg-white/[0.04] text-zinc-300 border-white/10'
                   }`}
                 >
-                  <Moon className="w-3.5 h-3.5" /> Ce soir uniquement
+                  <Moon className="w-3.5 h-3.5" /> Matchs de ce soir
                 </button>
                 <div className="flex items-center gap-2 bg-[#191B24] border border-white/10 rounded-full px-3.5 py-1.5">
-                  <span className="text-xs text-zinc-400">Budget soirée :</span>
+                  <span className="text-xs text-zinc-400">Budget ce soir :</span>
                   <input
                     type="number"
                     min={10}
@@ -213,45 +213,45 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                   onChange={(e) => setEveningRisk(e.target.value as any)}
                   className="px-3.5 py-2 rounded-full bg-[#191B24] border border-white/10 text-xs font-bold text-white"
                 >
-                  <option value="PRUDENT">Mode Prudent</option>
-                  <option value="EQUILIBRE">Mode Équilibré</option>
-                  <option value="OFFENSIF">Mode Offensif</option>
+                  <option value="PRUDENT">Prudent</option>
+                  <option value="EQUILIBRE">Équilibré</option>
+                  <option value="OFFENSIF">Offensif</option>
                 </select>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
               <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-4">
-                <div className="text-xs text-zinc-400">Budget Engagé / Réserve</div>
+                <div className="text-xs text-zinc-400">Total Misé</div>
                 <div className="text-xl font-extrabold text-white mt-1">
                   {formatEur(eveningPlan.allocatedEur)}
                 </div>
-                <div className="text-xs text-zinc-400 mt-0.5">Réserve : {formatEur(eveningPlan.reserveEur)}</div>
+                <div className="text-xs text-zinc-400 mt-0.5">Mis de côté : {formatEur(eveningPlan.reserveEur)}</div>
               </div>
               <div className="rounded-2xl bg-[#191B24] border border-emerald-500/30 p-4">
-                <div className="text-xs text-zinc-400">Chances d&apos;encaisser (≥1 ticket)</div>
+                <div className="text-xs text-zinc-400">Chance de gagner au moins 1 ticket</div>
                 <div className="text-xl font-extrabold text-emerald-400 mt-1">{eveningPlan.probAnyWinPct}%</div>
-                <div className="text-xs text-zinc-400 mt-0.5">{eveningPlan.items.length} tickets indépendants</div>
+                <div className="text-xs text-zinc-400 mt-0.5">Sur {eveningPlan.items.length} tickets séparés</div>
               </div>
               <div className="rounded-2xl bg-[#191B24] border border-orange-500/30 p-4">
-                <div className="text-xs text-zinc-400">Gain Maximum Potentiel</div>
+                <div className="text-xs text-zinc-400">Si tous les tickets passent</div>
                 <div className="text-xl font-extrabold text-[#FF8A3D] mt-1">
                   {formatEur(eveningPlan.maxPotentialPayoutEur)}
                 </div>
-                <div className="text-xs text-zinc-400 mt-0.5">Si tous les tickets passent</div>
+                <div className="text-xs text-zinc-400 mt-0.5">Gain total brut</div>
               </div>
               <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-4">
-                <div className="text-xs text-zinc-400">Retour Moyen Attendu</div>
+                <div className="text-xs text-zinc-400">Retour Moyen Estimé</div>
                 <div className="text-xl font-extrabold text-white mt-1">
                   {formatEur(eveningPlan.expectedReturnEur)}
                 </div>
-                <div className="text-xs text-zinc-400 mt-0.5">Espérance pondérée</div>
+                <div className="text-xs text-zinc-400 mt-0.5">Moyenne statistique</div>
               </div>
             </div>
 
             {eveningPlan.items.length === 0 ? (
               <div className="rounded-2xl bg-[#191B24] p-6 text-center text-sm text-zinc-400">
-                Pas assez de matchs programmés ce soir. Désactivez « Ce soir uniquement » pour inclure demain.
+                Pas assez de matchs programmés ce soir. Clique sur « Matchs de ce soir » pour inclure les matchs de demain.
               </div>
             ) : (
               <div className="space-y-3">
@@ -280,7 +280,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
 
                     <div className="flex items-center gap-5 shrink-0 tabular-nums">
                       <div className="text-right">
-                        <div className="text-xs text-zinc-400">Cote / Win</div>
+                        <div className="text-xs text-zinc-400">Cote / Chances</div>
                         <div className="text-base font-extrabold font-mono text-[#FF8A3D]">
                           @{item.odds.toFixed(2)}{' '}
                           <span className="text-emerald-400 text-xs font-sans">({item.winProbPct}%)</span>
@@ -297,7 +297,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                         onClick={() => handleFollowEveningItem(item)}
                         className="btn-solar px-4 py-2 rounded-full text-xs font-bold"
                       >
-                        Suivre
+                        Noter ce pari
                       </button>
                     </div>
                   </div>
@@ -306,23 +306,26 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
             )}
           </div>
 
-          {/* Tool 2 & Tool 3 Side-by-Side: Hedge Calculator + Arbitrage / Lowest Vig Scanner */}
+          {/* Tool 2 & Tool 3 Side-by-Side — COMPLETELY CLARIFIED IN PLAIN FRENCH */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* Smart Hedge / Cashout Calculator */}
+            {/* Tool 2: Secure a live combiné when only 1 match remains */}
             <div className="panel-card p-6 space-y-5">
-              <div>
+              <div className="space-y-2">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                  Calculateur de Couverture (Hedge / Cashout Intelligent)
+                  Sécuriser un Combiné (Gagner à coup sûr sur le dernier match)
                 </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Il ne vous reste qu&apos;un dernier match sur un combiné ? Calculez la mise adverse exacte pour garantir un bénéfice net (bien plus rentable que le Cashout bookmaker !).
-                </p>
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-3 text-xs text-zinc-300 leading-relaxed flex gap-2">
+                  <HelpCircle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-white">Exemple concret :</strong> tu as joué 25 € sur un combiné à cote 5.50 (gain prévu 137,50 €). Tous tes matchs sont passés sauf le dernier ! Au lieu d&apos;accepter un Cashout trop bas, parie sur l&apos;équipe d&apos;en face pour <strong className="text-emerald-300">encaisser un bénéfice garanti</strong>, quel que soit le gagnant.
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-xl bg-[#191B24] border border-white/[0.08] p-3">
-                  <label className="text-[11px] text-zinc-400 block mb-1">Mise initiale (€)</label>
+                  <label className="text-[11px] text-zinc-400 block mb-1">Ta mise de départ (€)</label>
                   <input
                     type="number"
                     min={1}
@@ -332,7 +335,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                   />
                 </div>
                 <div className="rounded-xl bg-[#191B24] border border-white/[0.08] p-3">
-                  <label className="text-[11px] text-zinc-400 block mb-1">Cote du ticket</label>
+                  <label className="text-[11px] text-zinc-400 block mb-1">Cote de ton ticket</label>
                   <input
                     type="number"
                     step={0.1}
@@ -341,9 +344,12 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                     onChange={(e) => setOrigOdds(e.target.value)}
                     className="w-full bg-transparent text-base font-bold font-mono text-[#FF8A3D] focus:outline-none"
                   />
+                  <div className="text-[10px] text-zinc-500 mt-0.5">
+                    Gain prévu : {formatEur(hedgeResult.potentialGrossWinEur)}
+                  </div>
                 </div>
                 <div className="rounded-xl bg-[#191B24] border border-white/[0.08] p-3">
-                  <label className="text-[11px] text-zinc-400 block mb-1">Cote adverse actuelle</label>
+                  <label className="text-[11px] text-zinc-400 block mb-1">Cote de l&apos;adversaire</label>
                   <input
                     type="number"
                     step={0.05}
@@ -358,23 +364,23 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
               <div className="flex gap-2">
                 <button
                   onClick={() => setHedgeMode('EQUAL_PROFIT')}
-                  className={`flex-1 py-2 rounded-full text-xs font-bold border transition ${
+                  className={`flex-1 py-2.5 px-3 rounded-full text-xs font-bold border transition ${
                     hedgeMode === 'EQUAL_PROFIT'
                       ? 'bg-[#FF6B1A] text-white border-[#FF6B1A]'
                       : 'bg-[#191B24] text-zinc-300 border-white/10'
                   }`}
                 >
-                  Gain garanti identique (Sûr)
+                  Gagner pareil dans les 2 cas
                 </button>
                 <button
                   onClick={() => setHedgeMode('RISK_FREE')}
-                  className={`flex-1 py-2 rounded-full text-xs font-bold border transition ${
+                  className={`flex-1 py-2.5 px-3 rounded-full text-xs font-bold border transition ${
                     hedgeMode === 'RISK_FREE'
                       ? 'bg-[#FF6B1A] text-white border-[#FF6B1A]'
                       : 'bg-[#191B24] text-zinc-300 border-white/10'
                   }`}
                 >
-                  Remboursement mise (0€ perte)
+                  0 € perdu si ça rate (Remboursé)
                 </button>
               </div>
 
@@ -387,18 +393,18 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
               >
                 <div className="grid grid-cols-3 gap-3 text-center">
                   <div>
-                    <div className="text-[11px] text-zinc-400">À miser en couverture</div>
+                    <div className="text-[11px] text-zinc-400">1. À miser en face</div>
                     <div className="text-lg font-extrabold text-white">{formatEur(hedgeResult.hedgeStakeEur)}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-zinc-400">Si votre ticket gagne</div>
+                    <div className="text-[11px] text-zinc-400">2. Si ton ticket gagne</div>
                     <div className="text-lg font-extrabold text-emerald-400">
                       {hedgeResult.profitIfOriginalWinsEur >= 0 ? '+' : ''}
                       {formatEur(hedgeResult.profitIfOriginalWinsEur)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-zinc-400">Si l&apos;adversaire gagne</div>
+                    <div className="text-[11px] text-zinc-400">3. Si l&apos;adversaire gagne</div>
                     <div className="text-lg font-extrabold text-emerald-400">
                       {hedgeResult.profitIfCounterWinsEur >= 0 ? '+' : ''}
                       {formatEur(hedgeResult.profitIfCounterWinsEur)}
@@ -411,52 +417,65 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
               </div>
             </div>
 
-            {/* Surebet / Lowest-Margin Scanner */}
+            {/* Tool 3: Lowest Bookmaker Commission / Best Payout Matches */}
             <div className="panel-card p-6 space-y-4">
-              <div>
+              <div className="space-y-2">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <Scale className="w-5 h-5 text-[#FF6B1A]" />
-                  Scanner Surebets &amp; Marchés à Marge Minimale
+                  Matchs les Moins Taxés par les Bookmakers
                 </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Détecte les opportunités d&apos;arbitrage (marge &gt; 0% = gain garanti) et les marchés les moins taxés par les bookmakers.
-                </p>
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-3 text-xs text-zinc-300 leading-relaxed flex gap-2">
+                  <HelpCircle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-white">Pourquoi regarder ça ?</strong> Sur chaque match, les sites de paris prennent une commission cachée (souvent 5% à 10%). Voici les matchs du jour où leur commission est <strong className="text-emerald-300">la plus basse possible</strong> (= les cotes qui paient le mieux). Si ça tombe à 0%, c&apos;est un gain garanti !
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                {arbList.map((a) => (
-                  <div
-                    key={a.id}
-                    className={`rounded-2xl p-3.5 border text-xs tabular-nums ${
-                      a.isSurebet
-                        ? 'bg-emerald-500/15 border-emerald-400/50'
-                        : 'bg-[#191B24] border-white/[0.07]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-white truncate">
-                        {SPORT_META[a.sport].emoji} {a.matchLabel}
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${
-                          a.isSurebet ? 'bg-emerald-500 text-black' : 'bg-white/[0.07] text-zinc-300'
-                        }`}
-                      >
-                        {a.isSurebet ? `SUREBET +${a.marginPct}%` : `Marge ${a.marginPct}%`}
-                      </span>
-                    </div>
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
-                      <div className="rounded-xl bg-black/40 px-3 py-1.5 flex justify-between">
-                        <span className="text-zinc-300 truncate">{a.outcomeA.label}</span>
-                        <strong className="font-mono text-[#FF8A3D] ml-2">@{a.outcomeA.odds.toFixed(2)}</strong>
+                {arbList.map((a) => {
+                  const commissionPct = Math.max(0, Number((-a.marginPct).toFixed(2)));
+                  const isVeryFair = commissionPct <= 4.5;
+                  return (
+                    <div
+                      key={a.id}
+                      className={`rounded-2xl p-3.5 border text-xs tabular-nums ${
+                        a.isSurebet
+                          ? 'bg-emerald-500/15 border-emerald-400/50'
+                          : 'bg-[#191B24] border-white/[0.07]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white truncate">
+                          {SPORT_META[a.sport].emoji} {a.matchLabel}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${
+                            a.isSurebet
+                              ? 'bg-emerald-500 text-black'
+                              : isVeryFair
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                                : 'bg-white/[0.07] text-zinc-300'
+                          }`}
+                        >
+                          {a.isSurebet
+                            ? `💰 GAIN GARANTI +${a.marginPct}%`
+                            : `Commission site : ${commissionPct}% ${isVeryFair ? '(Très faible)' : ''}`}
+                        </span>
                       </div>
-                      <div className="rounded-xl bg-black/40 px-3 py-1.5 flex justify-between">
-                        <span className="text-zinc-300 truncate">{a.outcomeB.label}</span>
-                        <strong className="font-mono text-[#FF8A3D] ml-2">@{a.outcomeB.odds.toFixed(2)}</strong>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded-xl bg-black/40 px-3 py-1.5 flex items-center justify-between gap-2">
+                          <span className="text-zinc-300 truncate">{a.outcomeA.label}</span>
+                          <strong className="font-mono text-[#FF8A3D] shrink-0">@{a.outcomeA.odds.toFixed(2)}</strong>
+                        </div>
+                        <div className="rounded-xl bg-black/40 px-3 py-1.5 flex items-center justify-between gap-2">
+                          <span className="text-zinc-300 truncate">{a.outcomeB.label}</span>
+                          <strong className="font-mono text-[#FF8A3D] shrink-0">@{a.outcomeB.odds.toFixed(2)}</strong>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -464,25 +483,25 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* TAB 2: COMPOUND INTEREST DCA + BOURSE 3-TRANCHE SCALING-OUT         */}
+      {/* TAB 2: BOURSE TOOLS — SAVINGS SIMULATOR + 3-STEP PROFIT PLAN        */}
       {/* =================================================================== */}
       {tab === 'COMPOUND_SCALING' && (
         <div className="space-y-6">
-          {/* Compound Interest + Monthly DCA Simulator */}
+          {/* Compound Interest + Monthly Savings Simulator */}
           <div className="panel-card p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Percent className="w-5 h-5 text-[#FF6B1A]" />
-                  Simulateur d&apos;Intérêts Composés &amp; DCA Mensuel (Effet Boule de Neige)
+                  Simulateur d&apos;Épargne Bourse (Effet Boule de Neige)
                 </h2>
                 <p className="text-sm text-zinc-400 mt-1">
-                  Visualisez la puissance du réinvestissement automatique de vos gains couplé à un versement mensuel régulier.
+                  Combien peux-tu accumuler si tu pars d&apos;une somme de départ et que tu rajoutes un peu chaque mois en réinvestissant tes gains ?
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="rounded-xl bg-[#191B24] border border-white/10 px-3.5 py-2 flex items-center gap-2">
-                  <span className="text-xs text-zinc-400">Départ :</span>
+                  <span className="text-xs text-zinc-400">Au départ :</span>
                   <input
                     type="number"
                     step={100}
@@ -493,7 +512,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                   <span className="text-xs text-orange-300">€</span>
                 </div>
                 <div className="rounded-xl bg-[#191B24] border border-white/10 px-3.5 py-2 flex items-center gap-2">
-                  <span className="text-xs text-zinc-400">+ / mois :</span>
+                  <span className="text-xs text-zinc-400">+ Chaque mois :</span>
                   <input
                     type="number"
                     step={25}
@@ -524,23 +543,23 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
               return (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
                   <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-4">
-                    <div className="text-xs text-zinc-400">Total Versé ({dcaYears} ans)</div>
+                    <div className="text-xs text-zinc-400">Argent mis de ta poche</div>
                     <div className="text-xl font-extrabold text-zinc-200 mt-1">{formatEur(last.investedEur)}</div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-4">
-                    <div className="text-xs text-zinc-400">Scénario Prudent (7%/an)</div>
+                    <div className="text-xs text-zinc-400">Prudent (+7%/an, ETFs)</div>
                     <div className="text-xl font-extrabold text-sky-300 mt-1">{formatEur(last.prudentEur)}</div>
-                    <div className="text-xs text-emerald-400">+{formatEur(last.prudentEur - last.investedEur)} gains</div>
+                    <div className="text-xs text-emerald-400">+{formatEur(last.prudentEur - last.investedEur)} de gains</div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-orange-500/35 p-4">
-                    <div className="text-xs text-zinc-400">Scénario Équilibré (12%/an)</div>
+                    <div className="text-xs text-zinc-400">Équilibré (+12%/an, Actions)</div>
                     <div className="text-xl font-extrabold text-[#FF8A3D] mt-1">{formatEur(last.balancedEur)}</div>
-                    <div className="text-xs text-emerald-400">+{formatEur(last.balancedEur - last.investedEur)} gains</div>
+                    <div className="text-xs text-emerald-400">+{formatEur(last.balancedEur - last.investedEur)} de gains</div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-emerald-500/35 p-4">
-                    <div className="text-xs text-zinc-400">Scénario Dynamique (18%/an)</div>
+                    <div className="text-xs text-zinc-400">Dynamique (+18%/an, Tech/Crypto)</div>
                     <div className="text-xl font-extrabold text-emerald-400 mt-1">{formatEur(last.dynamicEur)}</div>
-                    <div className="text-xs text-emerald-400">+{formatEur(last.dynamicEur - last.investedEur)} gains</div>
+                    <div className="text-xs text-emerald-400">+{formatEur(last.dynamicEur - last.investedEur)} de gains</div>
                   </div>
                 </div>
               );
@@ -571,26 +590,26 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Area type="monotone" dataKey="dynamicEur" name="Dynamique (18%/an)" stroke="#10B981" strokeWidth={2.5} fill="url(#dynG)" />
-                  <Area type="monotone" dataKey="balancedEur" name="Équilibré (12%/an)" stroke="#FF6B1A" strokeWidth={2.5} fill="url(#balG)" />
-                  <Area type="monotone" dataKey="prudentEur" name="Prudent (7%/an)" stroke="#38BDF8" strokeWidth={1.8} fill="none" />
-                  <Area type="monotone" dataKey="investedEur" name="Capital versé" stroke="#71717A" strokeDasharray="4 4" strokeWidth={1.5} fill="none" />
+                  <Area type="monotone" dataKey="dynamicEur" name="Dynamique (+18%/an)" stroke="#10B981" strokeWidth={2.5} fill="url(#dynG)" />
+                  <Area type="monotone" dataKey="balancedEur" name="Équilibré (+12%/an)" stroke="#FF6B1A" strokeWidth={2.5} fill="url(#balG)" />
+                  <Area type="monotone" dataKey="prudentEur" name="Prudent (+7%/an)" stroke="#38BDF8" strokeWidth={1.8} fill="none" />
+                  <Area type="monotone" dataKey="investedEur" name="Total mis de ta poche" stroke="#71717A" strokeDasharray="4 4" strokeWidth={1.5} fill="none" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Bourse 3-Tranche Scaling-Out Plan */}
+          {/* Bourse 3-Step Profit Plan */}
           {scalingPlan && (
             <div className="panel-card p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
                     <Calculator className="w-5 h-5 text-emerald-400" />
-                    Plan de Prise de Profits Échelonnée (Scaling-Out Bourse)
+                    Quand Vendre une Action ? (Plan en 3 Étapes)
                   </h3>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Sécurise vos gains sur TP1 tout en passant votre Stop-Loss à Breakeven (0 € de perte) pour laisser courir le reste.
+                    Au lieu de vendre trop tôt ou trop tard, ce plan te dit exactement à quels prix encaisser tes gains en 3 fois tout en protégeant ta mise.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -625,15 +644,15 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-orange-300">{tr.step}</span>
                       <span className="px-2 py-0.5 rounded-full bg-white/[0.08] text-xs font-bold text-white">
-                        {tr.sharePct}%
+                        Vendre {tr.sharePct}%
                       </span>
                     </div>
                     <div className="text-lg font-extrabold text-white">
-                      Cible {formatEur(tr.targetPriceEur)}{' '}
+                      Au prix de {formatEur(tr.targetPriceEur)}{' '}
                       <span className="text-emerald-400 text-sm">(+{tr.gainPct}%)</span>
                     </div>
                     <div className="text-xs font-bold text-emerald-400">
-                      Profit tranche : +{formatEur(tr.netProfitEur)}
+                      Gain encaissé : +{formatEur(tr.netProfitEur)}
                     </div>
                     <p className="text-xs text-zinc-400 leading-relaxed pt-1 border-t border-white/[0.06]">
                       {tr.rule}
@@ -644,15 +663,15 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
 
               <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
                 <span>
-                  Risque max (Stop-Loss @ {formatEur(scalingPlan.stopLossEur)}) :{' '}
+                  Perte maximum (si l&apos;action chute à {formatEur(scalingPlan.stopLossEur)}) :{' '}
                   <strong className="text-rose-400">-{formatEur(scalingPlan.maxRiskEur)}</strong>
                 </span>
                 <span>
-                  Profit total visé (3 tranches) :{' '}
+                  Gain total visé (si les 3 étapes passent) :{' '}
                   <strong className="text-emerald-400">+{formatEur(scalingPlan.totalTargetProfitEur)}</strong>
                 </span>
                 <span>
-                  Ratio Gain / Risque final :{' '}
+                  Rapport Gain / Risque :{' '}
                   <strong className="text-white">{scalingPlan.riskRewardFinal}x</strong>
                 </span>
               </div>
@@ -662,7 +681,7 @@ export const MaximizerView: React.FC<MaximizerViewProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* TAB 3: MONTE CARLO GOAL PLANNER                                     */}
+      {/* TAB 3: GOAL PLANNER                                                 */}
       {/* =================================================================== */}
       {tab === 'MONTE_CARLO' && (
         <GoalPlannerView

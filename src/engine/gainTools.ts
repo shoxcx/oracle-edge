@@ -183,13 +183,13 @@ export function computeHedgePlan(
   let summary: string;
   if (mode === 'EQUAL_PROFIT') {
     summary = isProfitable
-      ? `En couvrant ${hedgeStake.toFixed(2)} € sur la cote adverse @${o2.toFixed(2)}, vous verrouillez +${guaranteedMinProfit.toFixed(2)} € de bénéfice net garanti (+${roiPct}% ROI), quel que soit le vainqueur !`
-      : `La cote adverse (@${o2.toFixed(2)}) est trop basse pour garantir un profit net. Attendez une remontée en live ou laissez courir.`;
+      ? `Étape 1 : Mise ${hedgeStake.toFixed(2)} € sur l'équipe adverse (@${o2.toFixed(2)}). Résultat : peu importe qui gagne le dernier match, tu repars avec +${guaranteedMinProfit.toFixed(2)} € de bénéfice net garanti dans ta poche !`
+      : `La cote adverse (@${o2.toFixed(2)}) est trop basse pour garantir un bénéfice net pour le moment. Attends qu'elle remonte ou laisse ton ticket courir.`;
   } else {
     summary =
       profitIfOriginalWins > 0
-        ? `Mode Sans Risque : misez ${hedgeStake.toFixed(2)} € sur l'issue adverse. Si votre combiné perd, vous êtes remboursé intégralement (0 € de perte) ; s'il passe, vous encaissez +${profitIfOriginalWins.toFixed(2)} € net !`
-        : `La cote adverse ne permet pas un remboursement rentable sur ce ticket.`;
+        ? `Mode 0 € de perte : mise ${hedgeStake.toFixed(2)} € sur l'adversaire (@${o2.toFixed(2)}). Si ton combiné perd, tu récupères toute ta mise (0 € perdu) ; s'il passe, tu gagnes +${profitIfOriginalWins.toFixed(2)} € net !`
+        : `La cote adverse est trop faible pour rembourser intégralement ta mise sur ce ticket.`;
   }
 
   return {
@@ -383,22 +383,22 @@ export function computeScalingPlan(asset: MarketRecommendation, investmentEur: n
 
   const specs = [
     {
-      step: 'Tranche 1 — Sécurisation (TP1)',
+      step: 'Étape 1 — Encaisser une partie',
       sharePct: 50,
       target: tp1,
-      rule: 'Vendez 50% sur TP1 et remontez le Stop-Loss au prix d’entrée (Trade sans risque).',
+      rule: 'Tu vends la moitié (50%) dès ce premier objectif et tu places ton stop de sécurité à ton prix d’achat : tu ne peux plus perdre d’argent.',
     },
     {
-      step: 'Tranche 2 — Objectif Principal (TP2)',
+      step: 'Étape 2 — Objectif principal',
       sharePct: 30,
       target: tp2,
-      rule: 'Encaissez 30% supplémentaires sur la cible quantitative principale.',
+      rule: 'Tu vends 30% de plus pour sécuriser le gros du bénéfice si l’action continue sa hausse.',
     },
     {
-      step: 'Tranche 3 — Runner (Trailing Stop)',
+      step: 'Étape 3 — Bonus si ça explose',
       sharePct: 20,
       target: runner,
-      rule: 'Laissez courir 20% avec Stop suiveur ATR pour capter les fortes tendances.',
+      rule: 'Tu gardes les 20% restants pour profiter d’une grosse envolée sans aucun risque de perte.',
     },
   ];
 

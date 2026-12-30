@@ -538,6 +538,56 @@ export interface BrokerTestResult {
   currency?: string;
 }
 
+export type NewsDomain = 'BOURSE' | 'CRYPTO' | 'SPORT';
+
+export type NewsCategory =
+  | 'INJURY'
+  | 'LINEUP'
+  | 'CRASH_CEO'
+  | 'EARNINGS_UP'
+  | 'MACRO_MARKET'
+  | 'SPORT_NEWS';
+
+export type NewsImpact = 'POSITIVE' | 'NEGATIVE' | 'ALERT' | 'NEUTRAL';
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  summary: string;
+  source: string;
+  url: string;
+  publishedAt: number;
+  domain: NewsDomain;
+  sport?: SportKey;
+  category: NewsCategory;
+  impact: NewsImpact;
+  impactExplanation: string;
+  relatedSymbols: string[];
+  relatedTeams: string[];
+  language: 'fr' | 'en';
+}
+
+export interface PlayerInjuryItem {
+  id: string;
+  sport: SportKey;
+  league: string;
+  team: string;
+  playerName: string;
+  position?: string;
+  status: 'OUT' | 'DOUBTFUL' | 'QUESTIONABLE' | 'DAY_TO_DAY' | 'PROBABLE';
+  statusLabelFr: string;
+  detail: string;
+  updatedAt: number;
+  isPlayingSoon: boolean;
+}
+
+export interface NewsFeedSnapshot {
+  items: NewsItem[];
+  injuries: PlayerInjuryItem[];
+  lastUpdated: number;
+  sourcesActive: string[];
+}
+
 export interface AppSnapshot {
   appVersion: string;
   eurUsdRate: number;
@@ -545,6 +595,7 @@ export interface AppSnapshot {
   marketPackages: MarketPackageProposal[];
   sports: SportFixtureAnalysis[];
   parlayProposals: SmartParlayProposal[];
+  news: NewsFeedSnapshot;
   updateStatus: UpdateStatusInfo;
   watchlistCustomSymbols: string[];
   config: AutoPilotConfig;
