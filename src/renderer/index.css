@@ -49,7 +49,7 @@
   background: rgba(255, 107, 26, 0.55);
 }
 
-/* Clean elevated surfaces with crisp separation for effortless scanning */
+/* Clean elevated surfaces with crisp separation & smooth micro-transitions */
 .panel-card {
   background: linear-gradient(180deg, #151620 0%, #101119 100%);
   border: 1px solid rgba(255, 255, 255, 0.095);
@@ -57,6 +57,18 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 12px 32px -18px rgba(0, 0, 0, 0.8);
   border-radius: 20px;
+  transition:
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.panel-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 107, 26, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 150, 88, 0.12),
+    0 18px 38px -18px rgba(255, 107, 26, 0.24);
 }
 
 .panel-card-highlight {
@@ -68,6 +80,9 @@
     inset 0 1px 0 rgba(255, 148, 82, 0.18),
     0 16px 40px -18px rgba(255, 107, 26, 0.25);
   border-radius: 20px;
+  transition:
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-solar {
@@ -76,15 +91,30 @@
   box-shadow:
     0 0 22px rgba(255, 107, 26, 0.38),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  transition: all 160ms ease;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    background 200ms ease;
 }
 
 .btn-solar:hover {
   background: linear-gradient(135deg, #ff8d45 0%, #ff6b1a 100%);
   box-shadow:
-    0 0 28px rgba(255, 107, 26, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    0 0 30px rgba(255, 107, 26, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
   transform: translateY(-1px);
+}
+
+.btn-solar:active {
+  transform: translateY(0px) scale(0.97);
+}
+
+button {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .solar-arc-banner {
@@ -97,7 +127,158 @@
   border-radius: 22px;
 }
 
-/* Oracle Edge startup splash choreography (matching reference oracle-app) */
+/* ========================================================================= */
+/* SMOOTH APP-WIDE MICRO-ANIMATIONS & LIVE VALUE-CHANGE PULSES               */
+/* ========================================================================= */
+
+@keyframes viewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardStaggerIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes valueFlashUp {
+  0% {
+    background-color: rgba(16, 185, 129, 0.36);
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.55);
+    transform: scale(1.07);
+    color: #6ee7b7;
+  }
+  35% {
+    background-color: rgba(16, 185, 129, 0.22);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
+
+@keyframes valueFlashDown {
+  0% {
+    background-color: rgba(244, 63, 94, 0.36);
+    box-shadow: 0 0 18px rgba(244, 63, 94, 0.52);
+    transform: scale(1.06);
+    color: #fda4af;
+  }
+  35% {
+    background-color: rgba(244, 63, 94, 0.2);
+    box-shadow: 0 0 12px rgba(244, 63, 94, 0.28);
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
+
+@keyframes deltaFloatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.85);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-7px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+}
+
+@keyframes scanShimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes liveBreath {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.animate-view-enter {
+  animation: viewEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-in {
+  animation: cardStaggerIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: modalPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-value-flash-up {
+  animation: valueFlashUp 1.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-value-flash-down {
+  animation: valueFlashDown 1.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-delta-float {
+  animation: deltaFloatUp 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-scan-shimmer {
+  animation: scanShimmerSlide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-live-breath {
+  animation: liveBreath 2.2s ease-in-out infinite;
+}
+
+.bar-smooth {
+  transition: width 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Oracle Edge startup splash choreography */
 @keyframes splashRingOrbit {
   0% {
     transform: scale(0.78) rotate(-25deg);
@@ -162,4 +343,17 @@
 .animate-splash-logo {
   opacity: 0;
   animation: splashLogoPop 1s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-enter,
+  .animate-card-in,
+  .animate-modal-in,
+  .animate-value-flash-up,
+  .animate-value-flash-down,
+  .animate-delta-float,
+  .animate-scan-shimmer,
+  .animate-live-breath {
+    animation: none !important;
+  }
 }

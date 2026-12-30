@@ -28,6 +28,7 @@ import { AnalyticsView } from './views/AnalyticsView';
 import { CapitalSetupModal } from './components/CapitalSetupModal';
 import { QuickSearchModal } from './components/QuickSearchModal';
 import { SplashOverlay } from './components/SplashOverlay';
+import { AnimatedValue } from './components/AnimatedValue';
 import { formatEur } from './components/Badges';
 import oracleLogo from './assets/oracle-o-orange.png';
 
@@ -161,8 +162,13 @@ export default function App() {
       {/* Startup Splash Animation */}
       <SplashOverlay version={snapshot.appVersion || '1.2.0'} />
 
-      {/* REDSUN-STYLE FRAMELESS TOP NAVIGATION BAR */}
-      <header className="h-16 shrink-0 bg-[#0A0A0E]/92 backdrop-blur-xl border-b border-white/[0.07] px-4 flex items-center justify-between gap-3 app-drag">
+      {/* REDSUN-STYLE FRAMELESS TOP NAVIGATION BAR WITH LIVE SCAN SHIMMER */}
+      <header className="relative h-16 shrink-0 bg-[#0A0A0E]/92 backdrop-blur-xl border-b border-white/[0.07] px-4 flex items-center justify-between gap-3 app-drag">
+        {snapshot.isScanning && (
+          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] overflow-hidden bg-orange-500/10">
+            <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-[#FF6B1A] to-amber-300 animate-scan-shimmer" />
+          </div>
+        )}
         {/* Left: Glossy Orange 3D O + ORACLE EDGE• Wordmark */}
         <button
           onClick={() => setActiveTab('overview')}
@@ -235,7 +241,7 @@ export default function App() {
             title="Modifier mon budget disponible et mes objectifs"
             className="btn-solar px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 tabular-nums"
           >
-            <span>{formatEur(totalCapital)}</span>
+            <AnimatedValue value={totalCapital} format={formatEur} showDelta={false} />
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
 
@@ -266,8 +272,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* Full-Width Breathable Viewport */}
+      {/* Full-Width Breathable Viewport with Smooth Tab Transitions */}
       <main className="flex-1 overflow-y-auto px-8 py-7 select-text">
+        <div key={activeTab} className="animate-view-enter h-full">
         {activeTab === 'overview' && (
           <OverviewView
             snapshot={snapshot}
@@ -325,6 +332,7 @@ export default function App() {
         {activeTab === 'autopilot' && (
           <AutoPilotVaultView snapshot={snapshot} onSnapshotChange={setSnapshot} />
         )}
+        </div>
       </main>
 
       {/* Modals */}

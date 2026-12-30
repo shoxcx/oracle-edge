@@ -32,6 +32,7 @@ import {
 import { BOOKMAKER_CATALOG, getBookmakerProfile } from '../../engine/bookmakers';
 import { evaluateCustomParlay, generateSmartParlays, isMatchTonight } from '../../engine/sportsQuant';
 import { getMatchContextAlerts, getParlayLegContextAlerts } from '../../engine/contextAlerts';
+import { AnimatedValue } from '../components/AnimatedValue';
 import {
   DataSourceBadge,
   formatEur,
@@ -53,7 +54,7 @@ const ALL_SPORTS: SportKey[] = ['FOOT', 'BASKET', 'NHL', 'NFL', 'RUGBY', 'TENNIS
 type SportsModeTab = 'COMBINES' | 'CUSTOM_BUILDER' | 'COMPARATOR' | 'MATCHS';
 type ScheduleFilter = 'ALL' | 'TONIGHT' | 'LIVE_NOW' | 'UPCOMING';
 
-type MarketOrComboFilter = 'ALL' | SportMarketCategory | 'ODD_OVER_100' | 'LEGS_8_PLUS';
+type MarketOrComboFilter = 'ALL' | SportMarketCategory | 'BIG_ODDS_5PCT' | 'ODD_OVER_100' | 'LEGS_8_PLUS';
 
 const MARKET_CAT_OPTIONS: Array<{ key: MarketOrComboFilter; label: string }> = [
   { key: 'ALL', label: 'Tous types de paris' },
@@ -62,6 +63,7 @@ const MARKET_CAT_OPTIONS: Array<{ key: MarketOrComboFilter; label: string }> = [
   { key: 'GOALS_TOTAL', label: 'Plus / Moins Buts & Pts' },
   { key: 'BTTS', label: 'Les 2 équipes marquent' },
   { key: 'HANDICAP', label: 'Handicap / Spread' },
+  { key: 'BIG_ODDS_5PCT', label: '💎 Grosses Cotes (Mini 5% Win)' },
   { key: 'ODD_OVER_100', label: '🔥 Combinés Cote > 100 (@100+)' },
   { key: 'LEGS_8_PLUS', label: '🎯 Combinés 8+ Matchs' },
 ];
@@ -90,8 +92,8 @@ export const SportsView: React.FC<SportsViewProps> = ({
 
   function handleMarketCatChange(nextVal: MarketOrComboFilter) {
     setMarketCatFilter(nextVal);
-    if (nextVal === 'ODD_OVER_100' || nextVal === 'LEGS_8_PLUS') {
-      // Mathematically @100+ or 8+ legs cannot be >= 45% win -> auto-clear Safe 45% so user sees all matching combos immediately!
+    if (nextVal === 'BIG_ODDS_5PCT' || nextVal === 'ODD_OVER_100' || nextVal === 'LEGS_8_PLUS') {
+      // Auto-clear Safe 45% so user sees all matching high-odds / 8+ leg combos immediately!
       setOnlySafe45(false);
     }
   }
@@ -183,10 +185,12 @@ export const SportsView: React.FC<SportsViewProps> = ({
 
   const filteredParlays = useMemo(() => {
     const q = sportSearch.trim().toLowerCase();
-    return dynamicParlays.filter((p) => {
+    const list = dynamicParlays.filter((p) => {
       if (p.plusValuePct < minPlusValuePct) return false;
       if (onlySafe45 && p.effectiveWinProbWithPerksPct < 45) return false;
-      if (marketCatFilter === 'ODD_OVER_100') {
+      if (marketCatFilter === 'BIG_ODDS_5PCT') {
+        if (p.combinedOdds < 10 || p.effectiveWinProbWithPerksPct < 5) return false;
+      } else if (marketCatFilter === 'ODD_OVER_100') {
         if (p.combinedOdds < 100) return false;
       } else if (marketCatFilter === 'LEGS_8_PLUS') {
         if (p.legs.length < 8) return false;
@@ -206,10 +210,21 @@ export const SportsView: React.FC<SportsViewProps> = ({
       }
       return true;
     });
+    if (marketCatFilter === 'BIG_ODDS_5PCT') {
+      return [...list].sort((a, b) => b.combinedOdds - a.combinedOdds);
+    }
+    if (marketCatFilter === 'ODD_OVER_100') {
+      return [...list].sort((a, b) => b.effectiveWinProbWithPerksPct - a.effectiveWinProbWithPerksPct);
+    }
+    return list;
   }, [dynamicParlays, minPlusValuePct, onlySafe45, marketCatFilter, sportSearch]);
 
   const singleMarketCat: 'ALL' | SportMarketCategory =
-    marketCatFilter === 'ODD_OVER_100' || marketCatFilter === 'LEGS_8_PLUS' ? 'ALL' : marketCatFilter;
+    marketCatFilter === 'BIG_ODDS_5PCT' ||
+    marketCatFilter === 'ODD_OVER_100' ||
+    marketCatFilter === 'LEGS_8_PLUS'
+      ? 'ALL'
+      : marketCatFilter;
 
   function getDisplayedPick(fx: SportFixtureAnalysis): BettingMarketPick {
     if (singleMarketCat === 'ALL') return fx.bestPick;
@@ -628,7 +643,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
                 return (
                   <div
                     key={parlay.id}
-                    className={`panel-card overflow-hidden flex flex-col justify-between transition ${
+                    className={`panel-card panel-card-interactive animate-card-in overflow-hidden flex flex-col justify-between transition ${
                       isSafeZone ? 'border-emerald-500/35' : ''
                     }`}
                   >
@@ -643,6 +658,11 @@ export const SportsView: React.FC<SportsViewProps> = ({
                             {parlay.combinedOdds >= 100 && (
                               <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/45 text-orange-200 text-[11px] font-extrabold">
                                 🔥 COTE 100+
+                              </span>
+                            )}
+                            {parlay.combinedOdds >= 10 && parlay.effectiveWinProbWithPerksPct >= 5 && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">
+                                💎 GROSSE COTE ≥ 5% WIN
                               </span>
                             )}
                             {isSafeZone && (
@@ -665,14 +685,16 @@ export const SportsView: React.FC<SportsViewProps> = ({
                         </div>
                       </div>
 
-                      {/* 3 BIG SPACIOUS STATS (Easy 1-second scan!) */}
+                      {/* 3 BIG SPACIOUS LIVE-ANIMATED STATS */}
                       <div className="grid grid-cols-3 gap-3 tabular-nums">
                         <div className="rounded-2xl bg-[#191B24] border border-orange-500/30 p-3.5 text-center">
                           <div className="text-[11px] text-zinc-400 font-medium">Cote • Plus-Value</div>
                           <div className="text-2xl font-black font-mono text-[#FF8A3D] mt-1">
-                            @{parlay.combinedOdds.toFixed(2)}
+                            <AnimatedValue value={parlay.combinedOdds} prefix="@" decimals={2} />
                           </div>
-                          <div className="text-xs font-bold text-emerald-400 mt-0.5">+{parlay.plusValuePct}%</div>
+                          <div className="text-xs font-bold text-emerald-400 mt-0.5">
+                            <AnimatedValue value={parlay.plusValuePct} prefix="+" suffix="%" decimals={0} showDelta={false} />
+                          </div>
                         </div>
 
                         <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-3.5 text-center">
@@ -681,23 +703,32 @@ export const SportsView: React.FC<SportsViewProps> = ({
                             className={`text-2xl font-black mt-1 ${
                               parlay.effectiveWinProbWithPerksPct >= 45
                                 ? 'text-emerald-400'
-                                : parlay.effectiveWinProbWithPerksPct >= 25
+                                : parlay.effectiveWinProbWithPerksPct >= 5
                                   ? 'text-orange-300'
                                   : 'text-rose-400'
                             }`}
                           >
-                            {parlay.effectiveWinProbWithPerksPct}%
+                            <AnimatedValue value={parlay.effectiveWinProbWithPerksPct} suffix="%" decimals={1} />
                           </div>
                           <div className="text-[11px] text-zinc-400 mt-0.5">
-                            Perte {(100 - parlay.effectiveWinProbWithPerksPct).toFixed(1)}%
+                            Perte{' '}
+                            <AnimatedValue
+                              value={Number((100 - parlay.effectiveWinProbWithPerksPct).toFixed(1))}
+                              suffix="%"
+                              decimals={1}
+                              goodWhenUp={false}
+                              showDelta={false}
+                            />
                           </div>
                         </div>
 
                         <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-3.5 text-center">
                           <div className="text-[11px] text-zinc-400 font-medium">Gain Net Estimé</div>
-                          <div className="text-2xl font-black text-white mt-1">+{dynProfit.toFixed(0)} €</div>
+                          <div className="text-2xl font-black text-white mt-1">
+                            <AnimatedValue value={dynProfit} prefix="+" suffix=" €" decimals={0} />
+                          </div>
                           <div className="text-[11px] text-zinc-400 mt-0.5">
-                            Total {dynPayout.toFixed(0)} €
+                            Total <AnimatedValue value={dynPayout} suffix=" €" decimals={0} showDelta={false} />
                           </div>
                         </div>
                       </div>
@@ -740,10 +771,10 @@ export const SportsView: React.FC<SportsViewProps> = ({
                                 </div>
                                 <div className="text-right shrink-0 tabular-nums">
                                   <div className="text-base font-extrabold font-mono text-[#FF8A3D]">
-                                    @{leg.odds.toFixed(2)}
+                                    <AnimatedValue value={leg.odds} prefix="@" decimals={2} />
                                   </div>
                                   <div className="text-xs font-semibold text-emerald-400">
-                                    {leg.effectiveWinProbPct}%
+                                    <AnimatedValue value={leg.effectiveWinProbPct} suffix="%" decimals={1} showDelta={false} />
                                   </div>
                                 </div>
                               </div>
@@ -946,31 +977,38 @@ export const SportsView: React.FC<SportsViewProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 tabular-nums">
                   <div className="rounded-2xl bg-[#191B24] border border-emerald-500/30 p-4 text-center">
                     <div className="text-xs text-emerald-300 font-semibold">Proba. GAIN</div>
-                    <div className="text-2xl font-black text-emerald-400 mt-1">{customEval.effectiveWinProbPct}%</div>
+                    <div className="text-2xl font-black text-emerald-400 mt-1">
+                      <AnimatedValue value={customEval.effectiveWinProbPct} suffix="%" decimals={1} />
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-rose-500/30 p-4 text-center">
                     <div className="text-xs text-rose-300 font-semibold">Proba. PERTE</div>
                     <div className="text-2xl font-black text-rose-400 mt-1">
-                      {(100 - customEval.effectiveWinProbPct).toFixed(1)}%
+                      <AnimatedValue
+                        value={Number((100 - customEval.effectiveWinProbPct).toFixed(1))}
+                        suffix="%"
+                        decimals={1}
+                        goodWhenUp={false}
+                      />
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-orange-500/30 p-4 text-center">
                     <div className="text-xs text-zinc-400">Cote Combinée</div>
                     <div className="text-2xl font-black font-mono text-[#FF8A3D] mt-1">
-                      @{customEval.combinedOdds}
+                      <AnimatedValue value={customEval.combinedOdds} prefix="@" decimals={2} />
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#191B24] border border-white/10 p-4 text-center">
                     <div className="text-xs text-zinc-400">Mise IA Kelly</div>
                     <div className="text-2xl font-black text-white mt-1">
-                      {formatEur(customEval.recommendedStakeEur)}
+                      <AnimatedValue value={customEval.recommendedStakeEur} format={formatEur} showDelta={false} />
                     </div>
                   </div>
                 </div>
 
                 <div className="h-3 w-full rounded-full bg-rose-500/35 overflow-hidden flex">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 bar-smooth"
                     style={{ width: `${Math.min(100, customEval.effectiveWinProbPct)}%` }}
                   />
                 </div>
@@ -1224,7 +1262,9 @@ export const SportsView: React.FC<SportsViewProps> = ({
                 onChange={(e) => handleMarketCatChange(e.target.value as MarketOrComboFilter)}
                 className="px-3 py-1.5 rounded-full bg-[#191B24] border border-white/10 text-xs font-bold text-white"
               >
-                {MARKET_CAT_OPTIONS.filter((o) => o.key !== 'ODD_OVER_100' && o.key !== 'LEGS_8_PLUS').map((o) => (
+                {MARKET_CAT_OPTIONS.filter(
+                  (o) => o.key !== 'BIG_ODDS_5PCT' && o.key !== 'ODD_OVER_100' && o.key !== 'LEGS_8_PLUS'
+                ).map((o) => (
                   <option key={o.key} className="bg-[#12131A]" value={o.key}>
                     {o.label}
                   </option>
@@ -1299,13 +1339,15 @@ export const SportsView: React.FC<SportsViewProps> = ({
                             {fx.homeTeam} <span className="text-zinc-500 font-normal">vs</span> {fx.awayTeam}
                           </div>
                           <span className="text-base font-extrabold font-mono text-[#FF8A3D] shrink-0">
-                            @{bp.bookmakerOdds.toFixed(2)}
+                            <AnimatedValue value={bp.bookmakerOdds} prefix="@" decimals={2} />
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-zinc-300 truncate">{bp.selection}</span>
-                          <span className="text-emerald-400 font-bold shrink-0">Win {bp.modelProbability}%</span>
+                          <span className="text-emerald-400 font-bold shrink-0">
+                            Win <AnimatedValue value={bp.modelProbability} suffix="%" decimals={1} showDelta={false} />
+                          </span>
                         </div>
 
                         {fxAlert.hasRiskAlert && fxAlert.tooltipSummary && (
@@ -1452,16 +1494,20 @@ export const SportsView: React.FC<SportsViewProps> = ({
                       <div className="grid grid-cols-3 gap-4 text-center tabular-nums">
                         <div className="rounded-2xl bg-[#191B24] border border-emerald-500/30 p-4">
                           <div className="text-xs text-zinc-400 truncate">{activeMatch.homeTeam}</div>
-                          <div className="text-2xl font-black text-emerald-400 mt-1">{activeMatch.winProbHome}%</div>
+                          <div className="text-2xl font-black text-emerald-400 mt-1">
+                            <AnimatedValue value={activeMatch.winProbHome} suffix="%" decimals={1} />
+                          </div>
                         </div>
                         <div className="rounded-2xl bg-[#191B24] border border-white/[0.08] p-4">
                           <div className="text-xs text-zinc-400">
                             {activeMatch.drawProb !== undefined ? 'Match Nul / OT' : 'Score Projeté'}
                           </div>
                           <div className="text-2xl font-black text-white mt-1 font-mono">
-                            {activeMatch.drawProb !== undefined
-                              ? `${activeMatch.drawProb}%`
-                              : `${activeMatch.expectedHomeScore} - ${activeMatch.expectedAwayScore}`}
+                            {activeMatch.drawProb !== undefined ? (
+                              <AnimatedValue value={activeMatch.drawProb} suffix="%" decimals={1} />
+                            ) : (
+                              `${activeMatch.expectedHomeScore} - ${activeMatch.expectedAwayScore}`
+                            )}
                           </div>
                         </div>
                         <div className="rounded-2xl bg-[#191B24] border border-orange-500/30 p-4">

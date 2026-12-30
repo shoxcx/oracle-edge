@@ -493,7 +493,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
                 return (
                   <article
                     key={item.id}
-                    className="panel-card hover:border-orange-500/45 overflow-hidden flex flex-col justify-between transition"
+                    className="panel-card panel-card-interactive animate-card-in overflow-hidden flex flex-col justify-between transition"
                   >
                     <div>
                       {/* Cover Image or Clean Themed Fallback Strip */}

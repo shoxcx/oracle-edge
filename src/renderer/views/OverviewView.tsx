@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AppSnapshot, MarketRecommendation, SportFixtureAnalysis } from '../../shared/types';
+import { AnimatedValue } from '../components/AnimatedValue';
 import {
   ActionBadge,
   formatEur,
@@ -209,7 +210,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div
                 key={p.id}
                 onClick={() => onNavigate('sports')}
-                className="panel-card hover:border-orange-500/40 p-5 cursor-pointer transition flex flex-col justify-between space-y-4"
+                className="panel-card panel-card-interactive animate-card-in p-5 cursor-pointer transition flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
@@ -219,10 +220,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <div className="text-xl font-extrabold font-mono text-[#FF8A3D]">
-                        @{p.combinedOdds.toFixed(2)}
+                        <AnimatedValue value={p.combinedOdds} prefix="@" decimals={2} />
                       </div>
                       <div className="text-[11px] font-bold text-emerald-400">
-                        Gain {p.effectiveWinProbWithPerksPct}%
+                        Gain <AnimatedValue value={p.effectiveWinProbWithPerksPct} suffix="%" decimals={1} showDelta={false} />
                       </div>
                     </div>
                   </div>
@@ -231,7 +232,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <div className="space-y-1">
                     <div className="h-1.5 w-full rounded-full bg-rose-500/25 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300"
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 bar-smooth"
                         style={{ width: `${Math.min(100, p.effectiveWinProbWithPerksPct)}%` }}
                       />
                     </div>
@@ -312,9 +313,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   </div>
                 </div>
                 <div className="text-right shrink-0 tabular-nums">
-                  <div className="text-base font-bold text-white">{formatEur(m.priceEur)}</div>
+                  <div className="text-base font-bold text-white">
+                    <AnimatedValue value={m.priceEur} format={formatEur} />
+                  </div>
                   <div className="text-xs font-semibold text-emerald-400 mt-0.5">
-                    Prob. {m.winProbability}%
+                    Prob. <AnimatedValue value={m.winProbability} suffix="%" decimals={1} showDelta={false} />
                   </div>
                 </div>
               </button>
@@ -368,10 +371,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </div>
                 <div className="text-right shrink-0 tabular-nums">
                   <div className="text-base font-extrabold font-mono text-white">
-                    @{s.bestPick.bookmakerOdds.toFixed(2)}
+                    <AnimatedValue value={s.bestPick.bookmakerOdds} prefix="@" decimals={2} />
                   </div>
                   <div className="text-xs font-semibold text-emerald-400 mt-0.5">
-                    Win {s.bestPick.modelProbability}%
+                    Win <AnimatedValue value={s.bestPick.modelProbability} suffix="%" decimals={1} showDelta={false} />
                   </div>
                 </div>
               </button>

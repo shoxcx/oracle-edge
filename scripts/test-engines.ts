@@ -99,13 +99,18 @@ async function main() {
   const eveningPlan = buildEveningBettingPlan(50, 'EQUILIBRE', analyzedSports, parlays, false);
   const compound = computeCompoundProjection(1000, 150, 3);
   const arbs = scanArbitrageOpportunities(analyzedSports);
+  const bigOdds5Pct = parlays.filter((p) => p.combinedOdds >= 10 && p.effectiveWinProbWithPerksPct >= 5);
   const oddOver100 = parlays.filter((p) => p.combinedOdds >= 100);
   const legs8Plus = parlays.filter((p) => p.legs.length >= 8);
   console.log(
-    `Total Smart Combinés: ${parlays.length} | Safe (>=45%): ${safe45.length} | Cote > 100: ${oddOver100.length} | 8+ Matchs: ${legs8Plus.length} | Foot+NBA only: ${footBasketOnly.length} | Tonight matches: ${tonightMatches.length} (${tonightParlays.length} combinés)`
+    `Total Smart Combinés: ${parlays.length} | Safe (>=45%): ${safe45.length} | Grosses Cotes >=5% Win: ${bigOdds5Pct.length} | Cote > 100: ${oddOver100.length} | 8+ Matchs: ${legs8Plus.length} | Foot+NBA only: ${footBasketOnly.length} | Tonight matches: ${tonightMatches.length} (${tonightParlays.length} combinés)`
   );
+  if (bigOdds5Pct.length === 0) throw new Error('Expected at least 1 big-odds combiné (>= @10) with >= 5% real winrate!');
   if (oddOver100.length === 0) throw new Error('Expected at least 1 combiné with odds >= 100!');
   if (legs8Plus.length === 0) throw new Error('Expected at least 1 combiné with 8+ matches!');
+  for (const p of bigOdds5Pct.slice(0, 5)) {
+    console.log(`  [BIG>=5% ] ${p.title} (${p.legs.length} matchs) | Cote @${p.combinedOdds} | Win ${p.effectiveWinProbWithPerksPct}%`);
+  }
   for (const p of oddOver100.slice(0, 4)) {
     console.log(`  [COTE100+] ${p.title} (${p.legs.length} matchs) | Cote @${p.combinedOdds} | Win ${p.effectiveWinProbWithPerksPct}%`);
   }

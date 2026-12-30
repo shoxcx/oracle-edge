@@ -24,6 +24,7 @@ import {
 import { AppSnapshot, MarketAssetClass, MarketRecommendation } from '../../shared/types';
 import { generateMarketPackages } from '../../engine/marketPackages';
 import { getMarketContextAlerts } from '../../engine/contextAlerts';
+import { AnimatedValue } from '../components/AnimatedValue';
 import { ActionBadge, DataSourceBadge, formatEur, ReliabilityBadge } from '../components/Badges';
 
 interface MarketsViewProps {
@@ -264,7 +265,7 @@ export const MarketsView: React.FC<MarketsViewProps> = ({
                     : 'bg-rose-500/15 text-rose-300 border-rose-500/35';
 
               return (
-                <div key={pkg.id} className="panel-card p-6 flex flex-col justify-between space-y-5">
+                <div key={pkg.id} className="panel-card panel-card-interactive animate-card-in p-6 flex flex-col justify-between space-y-5">
                   <div className="space-y-4">
                     {/* Prominent Top KPI Header */}
                     <div className="flex items-start justify-between gap-4">
@@ -483,7 +484,9 @@ export const MarketsView: React.FC<MarketsViewProps> = ({
                         </div>
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
-                        <div className="text-sm font-extrabold text-white">{formatEur(m.priceEur)}</div>
+                        <div className="text-sm font-extrabold text-white">
+                          <AnimatedValue value={m.priceEur} format={formatEur} />
+                        </div>
                         {m.currency !== 'EUR' && (
                           <div className="text-[10px] text-zinc-500">
                             {m.price} {m.currency}
@@ -499,8 +502,11 @@ export const MarketsView: React.FC<MarketsViewProps> = ({
                           ) : (
                             <TrendingDown className="w-3 h-3" />
                           )}
-                          {m.changePct24h >= 0 ? '+' : ''}
-                          {m.changePct24h.toFixed(2)}%
+                          <AnimatedValue
+                            value={m.changePct24h}
+                            format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`}
+                            showDelta={false}
+                          />
                         </div>
                       </div>
                     </div>
@@ -527,14 +533,17 @@ export const MarketsView: React.FC<MarketsViewProps> = ({
                       <p className="text-xs text-zinc-400 mt-1">{active.name}</p>
                     </div>
                     <div className="text-right tabular-nums">
-                      <div className="text-2xl font-extrabold text-white">{formatEur(active.priceEur)}</div>
+                      <div className="text-2xl font-extrabold text-white">
+                        <AnimatedValue value={active.priceEur} format={formatEur} />
+                      </div>
                       {active.currency !== 'EUR' && (
                         <div className="text-[11px] text-zinc-400">
                           Cours natif : {active.price} {active.currency} (1€ = {snapshot.eurUsdRate}$)
                         </div>
                       )}
                       <div className="text-xs text-emerald-400 font-bold mt-0.5">
-                        Probabilité calibrée : {active.winProbability}%
+                        Probabilité calibrée :{' '}
+                        <AnimatedValue value={active.winProbability} suffix="%" decimals={1} />
                       </div>
                     </div>
                   </div>
@@ -651,7 +660,7 @@ export const MarketsView: React.FC<MarketsViewProps> = ({
                         </div>
                         <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${
+                            className={`h-full rounded-full bar-smooth ${
                               sm.score >= 60 ? 'bg-emerald-400' : sm.score <= 40 ? 'bg-rose-400' : 'bg-[#FF6B1A]'
                             }`}
                             style={{ width: `${sm.score}%` }}
