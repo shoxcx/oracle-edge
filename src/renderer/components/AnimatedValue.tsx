@@ -7,17 +7,19 @@ interface AnimatedValueProps {
   prefix?: string;
   suffix?: string;
   className?: string;
-  /** True = upward move flashes green (default for odds, win prob, prices). False = downward move flashes green (e.g. loss prob). */
+  /** True = upward move tints soft emerald (default for odds, win prob, prices). False = downward move tints emerald (e.g. loss prob). */
   goodWhenUp?: boolean;
-  /** Show a floating micro-delta badge (+0.08 / -0.4%) when value changes */
+  /** Kept for API compatibility; subtle tint mode renders zero floating badges. */
   showDelta?: boolean;
-  /** Minimum absolute delta required to trigger animation */
+  /** Minimum absolute delta required to trigger color tint */
   minDelta?: number;
 }
 
 /**
- * Smoothly rolls numbers between live updates, pulses with directional emerald/rose glow,
- * and shows a floating delta badge whenever live odds, win probabilities, or prices move.
+ * Ultra-subtle live value indicator (Apple / Linear style):
+ * Zero movement, zero box flash, zero floating pill.
+ * Simply tints the text softly emerald (good) or coral-rose (bad) for ~1.1s,
+ * then fades smoothly back to its natural color.
  */
 export const AnimatedValue: React.FC<AnimatedValueProps> = ({
   value,
@@ -27,16 +29,11 @@ export const AnimatedValue: React.FC<AnimatedValueProps> = ({
   suffix = '',
   className = '',
   goodWhenUp = true,
-  showDelta = true,
   minDelta = 0.005,
 }) => {
   const safeVal = Number.isFinite(value) ? value : 0;
-  const [displayVal, setDisplayVal] = useState<number>(safeVal);
-  const [flashDir, setFlashDir] = useState<'GOOD' | 'BAD' | null>(null);
-  const [deltaInfo, setDeltaInfo] = useState<{ text: string; isGood: boolean; key: number } | null>(null);
-
+  const [tint, setTint] = useState<{ dir: 'GOOD' | 'BAD'; key: number } | null>(null);
   const prevRef = useRef<number>(safeVal);
-  const rafRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -44,93 +41,43 @@ export const AnimatedValue: React.FC<AnimatedValueProps> = ({
     const diff = safeVal - prev;
 
     if (Math.abs(diff) < minDelta) {
-      setDisplayVal(safeVal);
       prevRef.current = safeVal;
       return;
     }
 
     const wentUp = diff > 0;
     const isGood = goodWhenUp ? wentUp : !wentUp;
-    setFlashDir(isGood ? 'GOOD' : 'BAD');
-
-    if (showDelta) {
-      const arrow = wentUp ? '▲' : '▼';
-      const absStr =
-        Math.abs(diff) >= 10
-          ? Math.abs(diff).toFixed(0)
-          : Math.abs(diff) >= 1
-            ? Math.abs(diff).toFixed(decimals > 1 ? 2 : 1)
-            : Math.abs(diff).toFixed(decimals);
-      setDeltaInfo({
-        text: `${arrow} ${wentUp ? '+' : '-'}${absStr}${suffix === '%' ? '%' : ''}`,
-        isGood,
-        key: Date.now() + Math.random(),
-      });
-    }
-
-    // Smooth 340ms cubic ease-out rolling interpolation
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    const start = performance.now();
-    const duration = 340;
-    const fromVal = prev;
-    const toVal = safeVal;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplayVal(fromVal + (toVal - fromVal) * eased);
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        setDisplayVal(toVal);
-      }
-    };
-    rafRef.current = requestAnimationFrame(tick);
-
     prevRef.current = safeVal;
+
+    setTint({ dir: isGood ? 'GOOD' : 'BAD', key: Date.now() + Math.random() });
 
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      setFlashDir(null);
-      setDeltaInfo(null);
-    }, 1850);
-
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [safeVal, goodWhenUp, showDelta, minDelta, decimals, suffix]);
+      setTint(null);
+    }, 1150);
+  }, [safeVal, goodWhenUp, minDelta]);
 
   useEffect(() => {
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
 
-  const formatted = format ? format(displayVal) : `${prefix}${displayVal.toFixed(decimals)}${suffix}`;
+  const formatted = format ? format(safeVal) : `${prefix}${safeVal.toFixed(decimals)}${suffix}`;
 
-  const flashClass =
-    flashDir === 'GOOD'
-      ? 'animate-value-flash-up'
-      : flashDir === 'BAD'
-        ? 'animate-value-flash-down'
+  const tintClass =
+    tint?.dir === 'GOOD'
+      ? 'animate-tint-up'
+      : tint?.dir === 'BAD'
+        ? 'animate-tint-down'
         : '';
 
   return (
-    <span className={`relative inline-flex items-baseline tabular-nums rounded-md px-0.5 transition-colors ${flashClass} ${className}`}>
-      <span>{formatted}</span>
-      {deltaInfo && (
-        <span
-          key={deltaInfo.key}
-          className={`pointer-events-none absolute -top-4 right-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-extrabold shadow-lg animate-delta-float z-20 ${
-            deltaInfo.isGood
-              ? 'bg-emerald-500 text-black'
-              : 'bg-rose-500 text-white'
-          }`}
-        >
-          {deltaInfo.text}
-        </span>
-      )}
+    <span
+      key={tint ? tint.key : 'idle'}
+      className={`inline-block tabular-nums ${tintClass} ${className}`}
+    >
+      {formatted}
     </span>
   );
 };
