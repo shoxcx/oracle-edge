@@ -25,18 +25,64 @@ async function fetchWithTimeout(url: string, timeoutMs = 6500): Promise<Response
   }
 }
 
-function decodeXmlEntities(input: string): string {
-  return input
+/**
+ * Properly unwraps CDATA, decodes XML/HTML entities FIRST (so &lt;a href=...&gt; becomes <a>),
+ * THEN strips HTML tags & raw URLs so raw markup NEVER appears in cards.
+ */
+function cleanXmlText(input: string): string {
+  if (!input) return '';
+  let s = input.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  // Decode double-encoded entities up to 2 passes
+  for (let i = 0; i < 2; i++) {
+    s = s
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;|&#x27;/gi, "'")
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&#(\d+);/g, (_, num) => {
+        const code = Number(num);
+        return Number.isFinite(code) && code > 31 && code < 65535 ? String.fromCharCode(code) : ' ';
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+        const code = parseInt(hex, 16);
+        return Number.isFinite(code) && code > 31 && code < 65535 ? String.fromCharCode(code) : ' ';
+      });
+  }
+  // Remove HTML tags (now that &lt;...&gt; are real tags!)
+  s = s.replace(/<[^>]*>/g, ' ');
+  // Remove any leftover raw http(s) URLs in descriptions
+  s = s.replace(/https?:\/\/\S+/gi, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function cleanUrl(raw: string): string {
+  if (!raw) return '';
+  return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
     .trim();
+}
+
+function extractImageFromRssItem(rawItem: string): string | undefined {
+  // 1. <enclosure url="..." type="image/..." /> or any image enclosure
+  const enclMatch = rawItem.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*>/i);
+  if (enclMatch?.[1] && /^https?:\/\//i.test(enclMatch[1])) {
+    return cleanUrl(enclMatch[1]);
+  }
+  // 2. <media:content url="..."> or <media:thumbnail url="...">
+  const mediaMatch = rawItem.match(/<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["'][^>]*>/i);
+  if (mediaMatch?.[1] && /^https?:\/\//i.test(mediaMatch[1])) {
+    return cleanUrl(mediaMatch[1]);
+  }
+  // 3. Embedded <img src="..."> (either raw or entity-encoded)
+  const decoded = rawItem.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const imgMatch = decoded.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+  if (imgMatch?.[1] && !/google\.com|gstatic|pixel|tracker/i.test(imgMatch[1])) {
+    return cleanUrl(imgMatch[1]);
+  }
+  return undefined;
 }
 
 function normalizeStr(s: string): string {
@@ -52,8 +98,8 @@ const KNOWN_COMPANY_ALIASES: Array<{ keywords: string[]; symbol: string }> = [
   { keywords: ['microsoft', 'msft'], symbol: 'MSFT' },
   { keywords: ['tesla', 'tsla', 'elon musk'], symbol: 'TSLA' },
   { keywords: ['amazon', 'amzn'], symbol: 'AMZN' },
-  { keywords: ['google', 'alphabet', 'googl'], symbol: 'GOOGL' },
-  { keywords: ['meta', 'facebook', 'zuckerberg'], symbol: 'META' },
+  { keywords: ['alphabet', 'googl', 'google cloud', 'google ai'], symbol: 'GOOGL' },
+  { keywords: ['meta platforms', 'facebook', 'zuckerberg', 'instagram'], symbol: 'META' },
   { keywords: ['amd', 'advanced micro'], symbol: 'AMD' },
   { keywords: ['lvmh', 'bernard arnault', 'mc.pa'], symbol: 'MC.PA' },
   { keywords: ['totalenergies', 'total energies', 'tte.pa'], symbol: 'TTE.PA' },
@@ -61,11 +107,11 @@ const KNOWN_COMPANY_ALIASES: Array<{ keywords: string[]; symbol: string }> = [
   { keywords: ['sanofi', 'san.pa'], symbol: 'SAN.PA' },
   { keywords: ['bnp paribas', 'bnp.pa'], symbol: 'BNP.PA' },
   { keywords: ['air liquide', 'ai.pa'], symbol: 'AI.PA' },
-  { keywords: ['schneider', 'su.pa'], symbol: 'SU.PA' },
-  { keywords: ['l oreal', "l'oreal", 'or.pa'], symbol: 'OR.PA' },
+  { keywords: ['schneider electric', 'su.pa'], symbol: 'SU.PA' },
+  { keywords: ["l'oreal", 'loreal', 'or.pa'], symbol: 'OR.PA' },
   { keywords: ['bitcoin', 'btc'], symbol: 'BTC-USD' },
-  { keywords: ['ethereum', 'eth', 'ether'], symbol: 'ETH-USD' },
-  { keywords: ['solana', 'sol'], symbol: 'SOL-USD' },
+  { keywords: ['ethereum', 'ether'], symbol: 'ETH-USD' },
+  { keywords: ['solana'], symbol: 'SOL-USD' },
 ];
 
 function classifyNews(
@@ -82,16 +128,14 @@ function classifyNews(
 } {
   const txt = normalizeStr(`${title} ${summary}`);
 
-  // Detect crypto override
   let domain: NewsDomain = baseDomain;
   if (
     domain === 'BOURSE' &&
-    /\b(bitcoin|btc|ethereum|eth|solana|crypto|blockchain|binance|coinbase|stablecoin)\b/.test(txt)
+    /\b(bitcoin|btc|ethereum|eth|solana|crypto|cryptomonnaie|blockchain|binance|coinbase|stablecoin)\b/.test(txt)
   ) {
     domain = 'CRYPTO';
   }
 
-  // Detect sport override when coming from general French sports RSS
   let sport: SportKey | undefined = sportHint;
   if (domain === 'SPORT' && !sport) {
     if (/\b(nba|basket|lakers|celtics|warriors|bucks|nuggets|wembanyama|spurs|knicks|thunder|sixers)\b/.test(txt)) {
@@ -100,7 +144,7 @@ function classifyNews(
       sport = 'NHL';
     } else if (/\b(nfl|quarterback|touchdown|chiefs|eagles|49ers|bills|ravens|cowboys|super bowl)\b/.test(txt)) {
       sport = 'NFL';
-    } else if (/\b(top 14|rugby|xv de france|stade toulousain|rochelle|six nations|champions cup)\b/.test(txt)) {
+    } else if (/\b(top 14|rugby|xv de france|stade toulousain|bayonnais|rochelle|six nations|champions cup)\b/.test(txt)) {
       sport = 'RUGBY';
     } else if (/\b(atp|wta|tennis|roland garros|wimbledon|open d australie|djokovic|alcaraz|sinner|swiatek)\b/.test(txt)) {
       sport = 'TENNIS';
@@ -136,7 +180,7 @@ function classifyNews(
         category: 'LINEUP',
         impact: 'ALERT',
         impactExplanation:
-          'Info composition / effectif / mercato : un changement de titulaires ou de coach peut faire bouger la performance réelle du prochain match.',
+          'Info composition / effectif / mercato : un changement de titulaires ou de coach peut modifier la performance réelle du prochain match.',
       };
     }
     return {
@@ -159,7 +203,7 @@ function classifyNews(
       txt
     );
   const isMacro =
-    /\b(fed|bce|taux|inflation|pib|emploi|chomage|petrole|or|dollar|euro|tarif|douane|recession|banque centrale|interest rate|cpi|tariff|central bank)\b/.test(
+    /\b(fed|bce|taux|inflation|pib|emploi|chomage|petrole|or|dollar|euro|tarif|douane|recession|banque centrale|interest rate|cpi|tariff|central bank|cac 40|wall street)\b/.test(
       txt
     );
 
@@ -199,37 +243,46 @@ function classifyNews(
 }
 
 function matchRelatedEntities(
-  text: string,
+  cleanText: string,
   markets: MarketRecommendation[],
   sports: SportFixtureAnalysis[],
   explicitSymbols: string[] = []
 ): { relatedSymbols: string[]; relatedTeams: string[] } {
-  const norm = normalizeStr(text);
+  const norm = normalizeStr(cleanText);
   const symSet = new Set<string>(explicitSymbols.filter(Boolean));
 
   for (const alias of KNOWN_COMPANY_ALIASES) {
-    if (alias.keywords.some((kw) => norm.includes(kw))) {
+    if (alias.keywords.some((kw) => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(norm))) {
       symSet.add(alias.symbol);
     }
   }
+  // Exact check for standalone "google" (not google news!)
+  if (/\bgoogle\b/.test(norm) && !/\bgoogle\s+(news|actualites)\b/.test(norm)) {
+    symSet.add('GOOGL');
+  }
+
   for (const m of markets) {
     const cleanName = normalizeStr(m.name.split(' ')[0]);
     const cleanSym = normalizeStr(m.symbol.replace('.PA', '').replace('-USD', ''));
-    if (cleanName.length >= 4 && norm.includes(cleanName)) {
+    if (cleanName.length >= 5 && new RegExp(`\\b${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(norm)) {
       symSet.add(m.symbol);
-    } else if (cleanSym.length >= 3 && new RegExp(`\\b${cleanSym}\\b`).test(norm)) {
+    } else if (cleanSym.length >= 3 && !['air', 'san', 'or', 'su', 'ai'].includes(cleanSym) && new RegExp(`\\b${cleanSym}\\b`).test(norm)) {
       symSet.add(m.symbol);
     }
   }
 
   const teamSet = new Set<string>();
+  const genericWords = new Set([
+    'city', 'united', 'club', 'saint', 'real', 'stade', 'olympique', 'athletic', 'sporting',
+    'racing', 'fc', 'as', 'sc', 'new', 'los', 'san', 'red', 'blue', 'royal', 'inter',
+  ]);
   for (const fx of sports) {
     for (const team of [fx.homeTeam, fx.awayTeam]) {
       const nt = normalizeStr(team);
-      const parts = nt.split(/\s+/).filter((p) => p.length >= 4 && !['city', 'united', 'club', 'saint', 'real', 'stade', 'olympique', 'athletic'].includes(p));
+      const parts = nt.split(/\s+/).filter((p) => p.length >= 4 && !genericWords.has(p));
       if (nt.length >= 4 && norm.includes(nt)) {
         teamSet.add(team);
-      } else if (parts.some((p) => new RegExp(`\\b${p}\\b`).test(norm))) {
+      } else if (parts.some((p) => new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(norm))) {
         teamSet.add(team);
       }
     }
@@ -241,12 +294,77 @@ function matchRelatedEntities(
   };
 }
 
+/**
+ * Fetches standard French press RSS feeds (BFM, L'Équipe, RMC Sport, Foot Mercato)
+ * which include real HD cover photos via <enclosure> / <media:content>.
+ */
+async function fetchStandardRss(
+  url: string,
+  sourceLabel: string,
+  baseDomain: NewsDomain,
+  sportHint: SportKey | undefined,
+  markets: MarketRecommendation[],
+  sports: SportFixtureAnalysis[],
+  limit = 10
+): Promise<NewsItem[]> {
+  try {
+    const res = await fetchWithTimeout(url, 6000);
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const rawItems = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+    const out: NewsItem[] = [];
+
+    for (const raw of rawItems.slice(0, limit)) {
+      const rawTitle = raw.match(/<title>([\s\S]*?)<\/title>/)?.[1] || '';
+      const rawLink = raw.match(/<link>([\s\S]*?)<\/link>/)?.[1] || '';
+      const rawPubDate = raw.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] || '';
+      const rawDesc = raw.match(/<description>([\s\S]*?)<\/description>/)?.[1] || '';
+
+      const title = cleanXmlText(rawTitle);
+      const link = cleanUrl(rawLink);
+      if (!title || !link) continue;
+
+      const parsedDate = Date.parse(rawPubDate);
+      const publishedAt = Number.isFinite(parsedDate) ? parsedDate : Date.now();
+      let summary = cleanXmlText(rawDesc);
+      if (!summary || summary.length < 18) {
+        summary = `Article publié par ${sourceLabel}. Cliquez pour lire les détails complets.`;
+      }
+      const imageUrl = extractImageFromRssItem(raw);
+
+      const cls = classifyNews(title, summary, baseDomain, sportHint);
+      const rel = matchRelatedEntities(`${title} ${summary}`, markets, sports);
+
+      out.push({
+        id: `rss-${sourceLabel.replace(/\W+/g, '').slice(0, 8)}-${Buffer.from(title.slice(0, 40)).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}-${publishedAt}`,
+        title,
+        summary: summary.slice(0, 240),
+        source: sourceLabel,
+        url: link,
+        imageUrl,
+        publishedAt,
+        domain: cls.domain,
+        sport: cls.sport,
+        category: cls.category,
+        impact: cls.impact,
+        impactExplanation: cls.impactExplanation,
+        relatedSymbols: rel.relatedSymbols,
+        relatedTeams: rel.relatedTeams,
+        language: 'fr',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function fetchGoogleNewsRss(
   query: string,
   baseDomain: NewsDomain,
   markets: MarketRecommendation[],
   sports: SportFixtureAnalysis[],
-  limit = 14
+  limit = 12
 ): Promise<NewsItem[]> {
   try {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=fr&gl=FR&ceid=FR:fr`;
@@ -263,31 +381,37 @@ async function fetchGoogleNewsRss(
       const rawSource = raw.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1] || '';
       const rawDesc = raw.match(/<description>([\s\S]*?)<\/description>/)?.[1] || '';
 
-      let title = decodeXmlEntities(rawTitle);
-      const source = decodeXmlEntities(rawSource) || 'Google Actualités';
-      // Strip trailing " - Source" from Google News title
+      let title = cleanXmlText(rawTitle);
+      const source = cleanXmlText(rawSource) || 'Presse FR';
       if (source && title.endsWith(` - ${source}`)) {
         title = title.slice(0, -(` - ${source}`.length)).trim();
       }
-      const link = decodeXmlEntities(rawLink);
+      const link = cleanUrl(rawLink);
       if (!title || !link) continue;
 
       const parsedDate = Date.parse(rawPubDate);
       const publishedAt = Number.isFinite(parsedDate) ? parsedDate : Date.now();
-      let summary = decodeXmlEntities(rawDesc);
-      if (!summary || normalizeStr(summary).startsWith(normalizeStr(title).slice(0, 28))) {
-        summary = `Source : ${source}. Cliquez pour lire l'article complet et les détails.`;
+      let summary = cleanXmlText(rawDesc);
+      // Google News description is usually just the title + source; replace with crisp clean French summary
+      if (
+        !summary ||
+        summary.length < 20 ||
+        normalizeStr(summary).startsWith(normalizeStr(title).slice(0, 24))
+      ) {
+        summary = `Dépêche relayée par ${source}. Cliquez sur « Lire l'article » pour accéder au contenu complet.`;
       }
 
       const cls = classifyNews(title, summary, baseDomain);
-      const rel = matchRelatedEntities(`${title} ${summary}`, markets, sports);
+      // Match strictly on clean title (never raw Google News XML/URLs!)
+      const rel = matchRelatedEntities(title, markets, sports);
 
       out.push({
         id: `gn-${Buffer.from(title.slice(0, 48)).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 18)}-${publishedAt}`,
         title,
-        summary: summary.slice(0, 260),
+        summary: summary.slice(0, 240),
         source,
         url: link,
+        imageUrl: extractImageFromRssItem(raw),
         publishedAt,
         domain: cls.domain,
         sport: cls.sport,
@@ -328,12 +452,19 @@ async function fetchYahooTickerNews(
             sports,
             Array.isArray(n.relatedTickers) ? [sym, ...n.relatedTickers] : [sym]
           );
+          const resolutions = Array.isArray(n?.thumbnail?.resolutions) ? n.thumbnail.resolutions : [];
+          const bestThumb =
+            resolutions.find((r: any) => r.width >= 300 && r.width <= 900)?.url ||
+            resolutions[0]?.url ||
+            undefined;
+
           items.push({
             id: `yh-${n.uuid || Math.random().toString(36).slice(2, 10)}`,
             title: n.title,
-            summary: `Actualité directe sur ${rel.relatedSymbols.join(', ') || sym} publiée par ${n.publisher || 'Yahoo Finance'}.`,
+            summary: `Actualité marché directe concernant ${rel.relatedSymbols.join(', ') || sym} (${n.publisher || 'Yahoo Finance'}).`,
             source: n.publisher || 'Yahoo Finance',
             url: n.link,
+            imageUrl: bestThumb,
             publishedAt,
             domain: cls.domain,
             category: cls.category,
@@ -361,7 +492,7 @@ async function fetchEspnSportNews(
   const results = await Promise.all(
     endpoints.map(async (ep) => {
       try {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/${ep.path}/news?limit=7`;
+        const url = `https://site.api.espn.com/apis/site/v2/sports/${ep.path}/news?limit=6`;
         const res = await fetchWithTimeout(url, 5500);
         if (!res.ok) return [];
         const data: any = await res.json();
@@ -372,14 +503,16 @@ async function fetchEspnSportNews(
           const link = art?.links?.web?.href || art?.links?.mobile?.href || 'https://www.espn.com';
           if (!title) continue;
           const pubMs = Date.parse(art?.published || art?.lastModified || '') || Date.now();
+          const imageUrl = art?.images?.[0]?.url || undefined;
           const cls = classifyNews(title, desc, 'SPORT', ep.sport);
           const rel = matchRelatedEntities(`${title} ${desc}`, markets, sports);
           items.push({
             id: `espn-${ep.sport}-${art.id || Math.random().toString(36).slice(2, 8)}`,
             title,
-            summary: (desc || `Actualité officielle ${ep.leagueLabel}.`).slice(0, 260),
+            summary: (desc || `Actualité officielle ${ep.leagueLabel}.`).slice(0, 240),
             source: `ESPN ${ep.leagueLabel}`,
             url: link,
+            imageUrl,
             publishedAt: pubMs,
             domain: 'SPORT',
             sport: ep.sport,
@@ -450,7 +583,6 @@ async function fetchEspnInjuries(sports: SportFixtureAnalysis[]): Promise<Player
             (at) => at === nt || at.includes(nt) || nt.includes(at)
           );
           const list = Array.isArray(block?.injuries) ? block.injuries : [];
-          // Keep top 4 most recent per team to keep payload crisp
           for (const inj of list.slice(0, 4)) {
             const athlete = inj?.athlete;
             const playerName: string = athlete?.displayName || athlete?.shortName || '';
@@ -470,6 +602,7 @@ async function fetchEspnInjuries(sports: SportFixtureAnalysis[]): Promise<Player
               team: teamName,
               playerName,
               position: athlete?.position?.abbreviation || undefined,
+              headshotUrl: athlete?.headshot?.href || undefined,
               status: mapped.status,
               statusLabelFr: mapped.labelFr,
               detail: String(detail).slice(0, 220),
@@ -479,12 +612,11 @@ async function fetchEspnInjuries(sports: SportFixtureAnalysis[]): Promise<Player
           }
         }
       } catch {
-        // Silent per-feed failure
+        // Non-fatal
       }
     })
   );
 
-  // Prioritize: teams playing soon -> OUT/DOUBTFUL -> freshest timestamp
   const statusWeight: Record<PlayerInjuryItem['status'], number> = {
     OUT: 5,
     DOUBTFUL: 4,
@@ -502,7 +634,7 @@ async function fetchEspnInjuries(sports: SportFixtureAnalysis[]): Promise<Player
       }
       return statusWeight[b.status] - statusWeight[a.status];
     })
-    .slice(0, 90);
+    .slice(0, 95);
 }
 
 export async function fetchLiveNewsAndInjuries(
@@ -515,41 +647,43 @@ export async function fetchLiveNewsAndInjuries(
   );
 
   const [
+    bfmEnt,
+    bfmEco,
+    bfmCrypto,
+    lequipe,
+    rmcFoot,
+    rmcBasket,
+    rmcRugby,
+    rmcTennis,
+    footMercato,
     gnBourseCrash,
-    gnBourseTech,
     gnSportInjuries,
-    gnSportFootRugby,
     yahooItems,
     espnItems,
     injuries,
   ] = await Promise.all([
+    fetchStandardRss('https://www.bfmtv.com/rss/economie/entreprises/', 'BFM Entreprises', 'BOURSE', undefined, markets, sports, 10),
+    fetchStandardRss('https://www.bfmtv.com/rss/economie/', 'BFM Économie', 'BOURSE', undefined, markets, sports, 8),
+    fetchStandardRss('https://www.bfmtv.com/rss/crypto/', 'BFM Crypto', 'CRYPTO', undefined, markets, sports, 8),
+    fetchStandardRss('https://dwh.lequipe.fr/api/edito/rss?path=/', "L'Équipe", 'SPORT', undefined, markets, sports, 12),
+    fetchStandardRss('https://rmcsport.bfmtv.com/rss/football/', 'RMC Sport Foot', 'SPORT', 'FOOT', markets, sports, 10),
+    fetchStandardRss('https://rmcsport.bfmtv.com/rss/basket/', 'RMC Sport Basket', 'SPORT', 'BASKET', markets, sports, 8),
+    fetchStandardRss('https://rmcsport.bfmtv.com/rss/rugby/', 'RMC Sport Rugby', 'SPORT', 'RUGBY', markets, sports, 6),
+    fetchStandardRss('https://rmcsport.bfmtv.com/rss/tennis/', 'RMC Sport Tennis', 'SPORT', 'TENNIS', markets, sports, 6),
+    fetchStandardRss('https://www.footmercato.net/flux-rss', 'Foot Mercato', 'SPORT', 'FOOT', markets, sports, 10),
     fetchGoogleNewsRss(
       '(bourse OR action OR CAC 40 OR Wall Street) (chute OR plonge OR CEO OR PDG OR DG OR alerte OR résultats)',
       'BOURSE',
       markets,
       sports,
-      16
-    ),
-    fetchGoogleNewsRss(
-      '(Nvidia OR Apple OR Tesla OR LVMH OR Bitcoin OR Ethereum OR Airbus) (bourse OR hausse OR chute OR résultats)',
-      'BOURSE',
-      markets,
-      sports,
-      14
+      10
     ),
     fetchGoogleNewsRss(
       '(blessure OR forfait OR absent OR incertain OR compo OR composition probable) (Ligue 1 OR PSG OR OM OR Premier League OR Real Madrid OR NBA)',
       'SPORT',
       markets,
       sports,
-      18
-    ),
-    fetchGoogleNewsRss(
-      '(transfert OR mercato OR entraîneur OR compo OR blessé) (Top 14 OR rugby OR tennis OR NHL OR NFL OR foot)',
-      'SPORT',
-      markets,
-      sports,
-      12
+      10
     ),
     fetchYahooTickerNews(tickerList, markets, sports),
     fetchEspnSportNews(
@@ -567,40 +701,53 @@ export async function fetchLiveNewsAndInjuries(
     fetchEspnInjuries(sports),
   ]);
 
-  // Deduplicate by normalized title prefix
   const seen = new Set<string>();
   const combined: NewsItem[] = [];
+  // Order photo-rich French sources first so deduplication preserves versions WITH real photos!
   for (const item of [
-    ...gnBourseCrash,
-    ...gnSportInjuries,
-    ...gnBourseTech,
-    ...gnSportFootRugby,
+    ...bfmEnt,
+    ...bfmCrypto,
+    ...bfmEco,
+    ...lequipe,
+    ...rmcFoot,
+    ...rmcBasket,
+    ...rmcRugby,
+    ...rmcTennis,
+    ...footMercato,
     ...espnItems,
     ...yahooItems,
+    ...gnBourseCrash,
+    ...gnSportInjuries,
   ]) {
-    const key = normalizeStr(item.title).slice(0, 52);
+    const key = normalizeStr(item.title).slice(0, 50);
     if (seen.has(key)) continue;
     seen.add(key);
     combined.push(item);
   }
 
-  // Sort: French breaking/high-impact recent news first, strictly by recency with slight priority for FR + alerts
   combined.sort((a, b) => {
-    const ageHoursA = (Date.now() - a.publishedAt) / 3_600_000;
-    const ageHoursB = (Date.now() - b.publishedAt) / 3_600_000;
-    const bonusA = (a.language === 'fr' ? 6 : 0) + (a.category === 'INJURY' || a.category === 'CRASH_CEO' ? 4 : 0);
-    const bonusB = (b.language === 'fr' ? 6 : 0) + (b.category === 'INJURY' || b.category === 'CRASH_CEO' ? 4 : 0);
-    return (bonusB - ageHoursB * 0.5) - (bonusA - ageHoursA * 0.5);
+    const ageHoursA = Math.max(0, (Date.now() - a.publishedAt) / 3_600_000);
+    const ageHoursB = Math.max(0, (Date.now() - b.publishedAt) / 3_600_000);
+    const bonusA =
+      (a.imageUrl ? 5 : 0) +
+      (a.language === 'fr' ? 5 : 0) +
+      (a.category === 'INJURY' || a.category === 'CRASH_CEO' ? 4 : 0);
+    const bonusB =
+      (b.imageUrl ? 5 : 0) +
+      (b.language === 'fr' ? 5 : 0) +
+      (b.category === 'INJURY' || b.category === 'CRASH_CEO' ? 4 : 0);
+    return (bonusB - ageHoursB * 0.45) - (bonusA - ageHoursA * 0.45);
   });
 
   const sourcesActive: string[] = [];
-  if (gnBourseCrash.length + gnBourseTech.length + gnSportInjuries.length > 0) sourcesActive.push('Google News FR');
+  if (bfmEnt.length + bfmEco.length + bfmCrypto.length > 0) sourcesActive.push('BFM Bourse & Crypto');
+  if (lequipe.length + rmcFoot.length + footMercato.length > 0) sourcesActive.push("L'Équipe / RMC / Foot Mercato");
   if (yahooItems.length > 0) sourcesActive.push('Yahoo Finance');
   if (espnItems.length > 0) sourcesActive.push('ESPN Live');
   if (injuries.length > 0) sourcesActive.push('ESPN Infirmerie Officielle');
 
   return {
-    items: combined.slice(0, 95),
+    items: combined.slice(0, 105),
     injuries,
     lastUpdated: Date.now(),
     sourcesActive,

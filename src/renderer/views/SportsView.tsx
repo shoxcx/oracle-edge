@@ -4,6 +4,7 @@ import {
   Award,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   KeyRound,
   Layers,
   Moon,
@@ -30,6 +31,7 @@ import {
 } from '../../shared/types';
 import { BOOKMAKER_CATALOG, getBookmakerProfile } from '../../engine/bookmakers';
 import { evaluateCustomParlay, generateSmartParlays, isMatchTonight } from '../../engine/sportsQuant';
+import { getMatchContextAlerts, getParlayLegContextAlerts } from '../../engine/contextAlerts';
 import {
   DataSourceBadge,
   formatEur,
@@ -701,37 +703,55 @@ export const SportsView: React.FC<SportsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* CLEAN LEG LIST WITH CLEAR DATE & TIME */}
+                    {/* CLEAN LEG LIST WITH CLEAR DATE, TIME & LIVE INJURY/LINEUP ALERTS */}
                     <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
                       <div className="space-y-2.5">
                         {parlay.legs.map((leg) => {
                           const dtInfo = formatMatchDateTime(leg.startTime, leg.status);
+                          const legAlert = getParlayLegContextAlerts(leg.matchLabel, leg.sport, snapshot.news);
                           return (
                             <div
                               key={leg.pickId}
-                              className="rounded-2xl bg-[#191B24] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-4"
+                              className={`rounded-2xl bg-[#191B24] border px-4 py-3 space-y-1.5 ${
+                                legAlert.hasRiskAlert ? 'border-rose-500/35' : 'border-white/[0.07]'
+                              }`}
                             >
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <span>{SPORT_META[leg.sport].emoji}</span>
-                                  <span className="text-sm font-bold text-white truncate">{leg.selection}</span>
+                              <div className="flex items-center justify-between gap-4">
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span>{SPORT_META[leg.sport].emoji}</span>
+                                    <span className="text-sm font-bold text-white truncate">{leg.selection}</span>
+                                    {legAlert.shortBadge && (
+                                      <span
+                                        title={legAlert.tooltipSummary}
+                                        className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] font-bold shrink-0"
+                                      >
+                                        {legAlert.shortBadge}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-zinc-400 flex items-center gap-2 flex-wrap">
+                                    <span className="truncate">{leg.matchLabel}</span>
+                                    <span className="text-zinc-600">•</span>
+                                    <span className={`font-semibold ${dtInfo.isLive ? 'text-rose-400' : 'text-orange-300'}`}>
+                                      {dtInfo.label}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="text-xs text-zinc-400 flex items-center gap-2 flex-wrap">
-                                  <span className="truncate">{leg.matchLabel}</span>
-                                  <span className="text-zinc-600">•</span>
-                                  <span className={`font-semibold ${dtInfo.isLive ? 'text-rose-400' : 'text-orange-300'}`}>
-                                    {dtInfo.label}
-                                  </span>
+                                <div className="text-right shrink-0 tabular-nums">
+                                  <div className="text-base font-extrabold font-mono text-[#FF8A3D]">
+                                    @{leg.odds.toFixed(2)}
+                                  </div>
+                                  <div className="text-xs font-semibold text-emerald-400">
+                                    {leg.effectiveWinProbPct}%
+                                  </div>
                                 </div>
                               </div>
-                              <div className="text-right shrink-0 tabular-nums">
-                                <div className="text-base font-extrabold font-mono text-[#FF8A3D]">
-                                  @{leg.odds.toFixed(2)}
+                              {legAlert.hasRiskAlert && legAlert.tooltipSummary && (
+                                <div className="text-[11px] text-rose-200/90 bg-rose-500/10 rounded-lg px-2.5 py-1 line-clamp-2">
+                                  ⚠️ {legAlert.tooltipSummary}
                                 </div>
-                                <div className="text-xs font-semibold text-emerald-400">
-                                  {leg.effectiveWinProbPct}%
-                                </div>
-                              </div>
+                              )}
                             </div>
                           );
                         })}
@@ -822,16 +842,32 @@ export const SportsView: React.FC<SportsViewProps> = ({
               {builderFixtures.map((fx) => {
                 const selectedLeg = customLegs.find((l) => l.fixtureId === fx.id);
                 const dtInfo = formatMatchDateTime(fx.startTime, fx.status, fx.statusDetail);
+                const fxAlert = getMatchContextAlerts(fx, snapshot.news);
                 return (
                   <div key={fx.id} className="pt-3 first:pt-0 space-y-2">
                     <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-bold text-white truncate">
-                        {SPORT_META[fx.sport].emoji} {fx.homeTeam} vs {fx.awayTeam}
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-bold text-white truncate">
+                          {SPORT_META[fx.sport].emoji} {fx.homeTeam} vs {fx.awayTeam}
+                        </span>
+                        {fxAlert.shortBadge && (
+                          <span
+                            title={fxAlert.tooltipSummary}
+                            className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] font-bold shrink-0"
+                          >
+                            {fxAlert.shortBadge}
+                          </span>
+                        )}
+                      </div>
                       <span className={`text-[11px] font-semibold shrink-0 ${dtInfo.isLive ? 'text-rose-400' : 'text-orange-300'}`}>
                         {dtInfo.label}
                       </span>
                     </div>
+                    {fxAlert.hasRiskAlert && fxAlert.tooltipSummary && (
+                      <div className="text-[10px] text-rose-200/90 bg-rose-500/10 rounded-lg px-2.5 py-1 truncate">
+                        ⚠️ {fxAlert.tooltipSummary}
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                       {fx.allPicks.slice(0, 4).map((pk) => {
                         const isPicked = selectedLeg?.pickId === pk.id;
@@ -1214,6 +1250,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
                     const isFav = favFixtures.includes(fx.id);
                     const bp = getDisplayedPick(fx);
                     const dtInfo = formatMatchDateTime(fx.startTime, fx.status, fx.statusDetail);
+                    const fxAlert = getMatchContextAlerts(fx, snapshot.news);
                     return (
                       <div
                         key={fx.id}
@@ -1226,7 +1263,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <button
                               onClick={async (e) => {
                                 e.stopPropagation();
@@ -1239,9 +1276,17 @@ export const SportsView: React.FC<SportsViewProps> = ({
                             <span className="text-xs font-semibold text-zinc-300">
                               {SPORT_META[fx.sport].emoji} {fx.league}
                             </span>
+                            {fxAlert.shortBadge && (
+                              <span
+                                title={fxAlert.tooltipSummary}
+                                className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] font-bold"
+                              >
+                                {fxAlert.shortBadge}
+                              </span>
+                            )}
                           </div>
                           <span
-                            className={`text-xs font-bold flex items-center gap-1 ${
+                            className={`text-xs font-bold flex items-center gap-1 shrink-0 ${
                               dtInfo.isLive ? 'text-rose-400' : 'text-orange-300'
                             }`}
                           >
@@ -1262,6 +1307,12 @@ export const SportsView: React.FC<SportsViewProps> = ({
                           <span className="text-zinc-300 truncate">{bp.selection}</span>
                           <span className="text-emerald-400 font-bold shrink-0">Win {bp.modelProbability}%</span>
                         </div>
+
+                        {fxAlert.hasRiskAlert && fxAlert.tooltipSummary && (
+                          <div className="text-[11px] text-rose-200/90 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1 truncate">
+                            ⚠️ {fxAlert.tooltipSummary}
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -1285,6 +1336,7 @@ export const SportsView: React.FC<SportsViewProps> = ({
                     singleMarketCat === 'ALL'
                       ? activeMatch.allPicks
                       : activeMatch.allPicks.filter((p) => p.marketCategory === singleMarketCat);
+                  const activeAlerts = getMatchContextAlerts(activeMatch, snapshot.news);
 
                   return (
                     <>
@@ -1300,6 +1352,11 @@ export const SportsView: React.FC<SportsViewProps> = ({
                             >
                               {dtInfo.label}
                             </span>
+                            {activeAlerts.shortBadge && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200 text-xs font-bold">
+                                {activeAlerts.shortBadge}
+                              </span>
+                            )}
                           </div>
                           <h2 className="text-2xl font-extrabold text-white">
                             {activeMatch.homeTeam} <span className="text-zinc-500 font-normal">vs</span>{' '}
@@ -1312,6 +1369,85 @@ export const SportsView: React.FC<SportsViewProps> = ({
                         </div>
                         <ReliabilityBadge grade={activeMatch.reliabilityGrade} score={activeMatch.reliabilityScore} />
                       </div>
+
+                      {/* LIVE INJURY, LINEUP & TEAM NEWS ALERT BOX */}
+                      {(activeAlerts.allInjuries.length > 0 || activeAlerts.relatedNews.length > 0) && (
+                        <div
+                          className={`rounded-2xl p-4 border space-y-3 ${
+                            activeAlerts.hasRiskAlert
+                              ? 'bg-rose-500/10 border-rose-500/35'
+                              : 'bg-orange-500/10 border-orange-500/30'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-xs font-extrabold text-rose-200 flex items-center gap-1.5">
+                              <AlertTriangle className="w-4 h-4 text-rose-400" />
+                              Alertes Blessures, Compos &amp; Infos sur ce Match
+                            </div>
+                            <span className="text-[11px] text-zinc-300">
+                              {activeAlerts.outCount > 0 && `${activeAlerts.outCount} forfait(s) `}
+                              {activeAlerts.uncertainCount > 0 && `${activeAlerts.uncertainCount} incertain(s)`}
+                            </span>
+                          </div>
+
+                          {activeAlerts.allInjuries.length > 0 && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {activeAlerts.allInjuries.slice(0, 6).map((inj) => (
+                                <div
+                                  key={inj.id}
+                                  className="rounded-xl bg-black/40 border border-white/[0.07] px-3 py-2 flex items-start justify-between gap-2 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-white truncate">
+                                      {inj.playerName}{' '}
+                                      <span className="text-orange-300 font-normal">({inj.team})</span>
+                                    </div>
+                                    <div className="text-[11px] text-zinc-400 line-clamp-2 mt-0.5">{inj.detail}</div>
+                                  </div>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                      inj.status === 'OUT'
+                                        ? 'bg-rose-500/25 text-rose-200'
+                                        : 'bg-amber-500/20 text-amber-200'
+                                    }`}
+                                  >
+                                    {inj.statusLabelFr}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {activeAlerts.relatedNews.length > 0 && (
+                            <div className="space-y-1.5">
+                              {activeAlerts.relatedNews.slice(0, 3).map((n) => (
+                                <div
+                                  key={n.id}
+                                  className="rounded-xl bg-black/35 border border-white/[0.06] px-3 py-2 flex items-center justify-between gap-3 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="text-orange-300 font-bold mr-1.5">
+                                      {n.category === 'INJURY'
+                                        ? '🩹 Blessure :'
+                                        : n.category === 'LINEUP'
+                                          ? '📋 Compo :'
+                                          : '📰 Actu :'}
+                                    </span>
+                                    <span className="text-zinc-200">{n.title}</span>
+                                    <span className="text-zinc-500 ml-1.5">({n.source})</span>
+                                  </div>
+                                  <button
+                                    onClick={() => void window.oracleApi.openExternalUrl(n.url)}
+                                    className="text-[11px] font-bold text-orange-300 hover:text-orange-200 flex items-center gap-1 shrink-0"
+                                  >
+                                    Lire <ExternalLink className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-3 gap-4 text-center tabular-nums">
                         <div className="rounded-2xl bg-[#191B24] border border-emerald-500/30 p-4">

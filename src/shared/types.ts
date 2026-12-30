@@ -556,6 +556,7 @@ export interface NewsItem {
   summary: string;
   source: string;
   url: string;
+  imageUrl?: string;
   publishedAt: number;
   domain: NewsDomain;
   sport?: SportKey;
@@ -574,6 +575,7 @@ export interface PlayerInjuryItem {
   team: string;
   playerName: string;
   position?: string;
+  headshotUrl?: string;
   status: 'OUT' | 'DOUBTFUL' | 'QUESTIONABLE' | 'DAY_TO_DAY' | 'PROBABLE';
   statusLabelFr: string;
   detail: string;

@@ -39,42 +39,48 @@ type NewsTab = 'FEED' | 'INJURIES';
 
 const CATEGORY_META: Record<
   NewsCategory,
-  { label: string; short: string; colorClass: string; icon: React.ComponentType<{ className?: string }> }
+  { label: string; short: string; colorClass: string; gradClass: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   CRASH_CEO: {
     label: 'Alerte Chute / CEO / Crise',
     short: 'Chute / CEO',
     colorClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+    gradClass: 'from-rose-950/80 via-[#15131B] to-[#111219]',
     icon: TrendingDown,
   },
   EARNINGS_UP: {
     label: 'Résultats / Hausse / Contrat',
     short: 'Résultats / Hausse',
     colorClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+    gradClass: 'from-emerald-950/75 via-[#131819] to-[#111219]',
     icon: TrendingUp,
   },
   INJURY: {
     label: 'Blessure / Forfait / Absent',
     short: 'Blessure / Forfait',
     colorClass: 'bg-rose-500/20 text-rose-200 border-rose-500/40',
+    gradClass: 'from-rose-950/75 via-[#191318] to-[#111219]',
     icon: Bandage,
   },
   LINEUP: {
     label: 'Compo / Effectif / Transfert',
     short: 'Compo / Mercato',
     colorClass: 'bg-amber-500/20 text-amber-200 border-amber-500/40',
+    gradClass: 'from-amber-950/70 via-[#181614] to-[#111219]',
     icon: ClipboardList,
   },
   MACRO_MARKET: {
     label: 'Marché & Économie',
     short: 'Marché / Macro',
     colorClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+    gradClass: 'from-sky-950/70 via-[#12161E] to-[#111219]',
     icon: Globe,
   },
   SPORT_NEWS: {
     label: 'Actu Équipe & Match',
     short: 'Actu Sport',
     colorClass: 'bg-white/[0.08] text-zinc-200 border-white/15',
+    gradClass: 'from-orange-950/60 via-[#17151A] to-[#111219]',
     icon: Trophy,
   },
 };
@@ -102,6 +108,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
   const [sportFilter, setSportFilter] = useState<'ALL' | SportKey>('ALL');
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   // Injury tab filters
   const [injurySport, setInjurySport] = useState<'ALL' | SportKey>('ALL');
@@ -178,6 +185,10 @@ export const NewsView: React.FC<NewsViewProps> = ({
       (s) => s.homeTeam.toLowerCase().includes(low) || s.awayTeam.toLowerCase().includes(low)
     );
     if (found) onSelectSport(found);
+  }
+
+  function markImageFailed(id: string) {
+    setFailedImages((prev) => ({ ...prev, [id]: true }));
   }
 
   return (
@@ -338,7 +349,6 @@ export const NewsView: React.FC<NewsViewProps> = ({
         {/* Sub-filters for FEED */}
         {tab === 'FEED' && (
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
-            {/* Domain pills */}
             {[
               { key: 'ALL' as const, label: 'Tout voir' },
               { key: 'BOURSE' as const, label: '📈 Bourse' },
@@ -363,7 +373,6 @@ export const NewsView: React.FC<NewsViewProps> = ({
 
             <span className="text-zinc-600 px-1">|</span>
 
-            {/* Category quick filter */}
             {[
               { key: 'ALL' as const, label: 'Tous sujets' },
               { key: 'CRASH_CEO' as const, label: '📉 Chute / CEO' },
@@ -452,7 +461,7 @@ export const NewsView: React.FC<NewsViewProps> = ({
         )}
       </div>
 
-      {/* CONTENT: NEWS FEED */}
+      {/* CONTENT: NEWS FEED WITH REAL HD IMAGES */}
       {tab === 'FEED' && (
         <>
           {filteredItems.length === 0 ? (
@@ -467,71 +476,104 @@ export const NewsView: React.FC<NewsViewProps> = ({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {filteredItems.map((item: NewsItem) => {
                 const meta = CATEGORY_META[item.category];
                 const CatIcon = meta.icon;
+                const showPhoto = Boolean(item.imageUrl && !failedImages[item.id]);
                 const impactBadge =
                   item.impact === 'POSITIVE'
-                    ? { label: 'Impact Positif', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' }
+                    ? { label: 'Impact Positif', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }
                     : item.impact === 'NEGATIVE'
-                      ? { label: 'Risque / Baisse', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35' }
+                      ? { label: 'Risque / Baisse', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' }
                       : item.impact === 'ALERT'
-                        ? { label: 'À Surveiller', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/35' }
-                        : { label: 'Info Marché', cls: 'bg-white/[0.06] text-zinc-300 border-white/10' };
+                        ? { label: 'À Surveiller', cls: 'bg-orange-500/20 text-orange-300 border-orange-500/40' }
+                        : { label: 'Info Marché', cls: 'bg-white/[0.08] text-zinc-300 border-white/15' };
 
                 return (
                   <article
                     key={item.id}
-                    className="panel-card hover:border-orange-500/40 p-5 flex flex-col justify-between gap-3.5 transition"
+                    className="panel-card hover:border-orange-500/45 overflow-hidden flex flex-col justify-between transition"
                   >
-                    <div className="space-y-2.5">
-                      {/* Top badges row */}
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${meta.colorClass}`}
-                          >
-                            <CatIcon className="w-3 h-3" />
-                            {meta.short}
-                          </span>
-                          {item.sport && (
-                            <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-[11px] font-semibold text-zinc-200">
-                              {SPORT_META[item.sport].emoji} {SPORT_META[item.sport].label}
+                    <div>
+                      {/* Cover Image or Clean Themed Fallback Strip */}
+                      {showPhoto ? (
+                        <div className="relative h-44 w-full bg-[#0D0E14] overflow-hidden border-b border-white/[0.06]">
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() => markImageFailed(item.id)}
+                            className="w-full h-full object-cover object-center transition duration-500 hover:scale-[1.03]"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#111219] via-black/25 to-transparent" />
+                          <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border backdrop-blur-md inline-flex items-center gap-1 ${meta.colorClass}`}
+                            >
+                              <CatIcon className="w-3 h-3" />
+                              {meta.short}
                             </span>
-                          )}
-                          {!item.sport && (
-                            <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-[11px] font-semibold text-zinc-200">
-                              {item.domain === 'CRYPTO' ? '₿ Crypto' : '📈 Bourse'}
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-md ${impactBadge.cls}`}>
+                              {impactBadge.label}
                             </span>
-                          )}
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${impactBadge.cls}`}>
-                            {impactBadge.label}
+                          </div>
+                          <div className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md text-[11px] text-zinc-200 flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-orange-400" />
+                            {formatRelativeTime(item.publishedAt)}
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`px-5 py-3 bg-gradient-to-r ${meta.gradClass} border-b border-white/[0.06] flex items-center justify-between gap-2 flex-wrap`}
+                        >
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${meta.colorClass}`}
+                            >
+                              <CatIcon className="w-3 h-3" />
+                              {meta.short}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${impactBadge.cls}`}>
+                              {impactBadge.label}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-zinc-300 flex items-center gap-1 shrink-0">
+                            <Clock className="w-3 h-3 text-orange-400" />
+                            {formatRelativeTime(item.publishedAt)}
                           </span>
                         </div>
-                        <span className="text-[11px] text-zinc-400 flex items-center gap-1 shrink-0">
-                          <Clock className="w-3 h-3" />
-                          {formatRelativeTime(item.publishedAt)}
-                        </span>
-                      </div>
+                      )}
 
-                      {/* Headline */}
-                      <h3 className="text-[15px] font-bold text-white leading-snug">{item.title}</h3>
+                      {/* Card Body */}
+                      <div className="p-5 space-y-2.5">
+                        <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                          <span className="font-semibold text-orange-300">{item.source}</span>
+                          <span>•</span>
+                          <span>
+                            {item.sport
+                              ? `${SPORT_META[item.sport].emoji} ${SPORT_META[item.sport].label}`
+                              : item.domain === 'CRYPTO'
+                                ? '₿ Crypto'
+                                : '📈 Bourse'}
+                          </span>
+                        </div>
 
-                      {/* Summary */}
-                      <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{item.summary}</p>
+                        <h3 className="text-[15px] font-bold text-white leading-snug">{item.title}</h3>
 
-                      {/* Plain-French "Why it matters" callout */}
-                      <div className="rounded-xl bg-black/35 border border-white/[0.06] px-3.5 py-2 text-[11px] text-zinc-300 leading-relaxed">
-                        <strong className="text-orange-300">Pourquoi ça compte : </strong>
-                        {item.impactExplanation}
+                        <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{item.summary}</p>
+
+                        <div className="rounded-xl bg-black/35 border border-white/[0.06] px-3.5 py-2 text-[11px] text-zinc-300 leading-relaxed">
+                          <strong className="text-orange-300">Pourquoi ça compte : </strong>
+                          {item.impactExplanation}
+                        </div>
                       </div>
                     </div>
 
                     {/* Footer: linked tickers / teams + open original source */}
-                    <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/[0.06]">
+                    <div className="px-5 pb-4 pt-2 flex items-center justify-between gap-2 flex-wrap border-t border-white/[0.06]">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[11px] font-semibold text-zinc-400">{item.source}</span>
                         {item.relatedSymbols.map((sym) => {
                           const existsInApp = snapshot.markets.some(
                             (m) => m.symbol.toUpperCase() === sym.toUpperCase()
@@ -577,11 +619,11 @@ export const NewsView: React.FC<NewsViewProps> = ({
         </>
       )}
 
-      {/* CONTENT: OFFICIAL LIVE INJURIES */}
+      {/* CONTENT: OFFICIAL LIVE INJURIES WITH PLAYER HEADSHOTS */}
       {tab === 'INJURIES' && (
         <div className="space-y-4">
           <div className="rounded-2xl bg-orange-500/10 border border-orange-500/30 px-5 py-3.5 text-xs text-zinc-200 leading-relaxed">
-            <strong className="text-orange-300">À quoi ça sert ?</strong> Avant de valider un pari NBA, NFL ou NHL, vérifie ici si une star de l&apos;équipe est <strong className="text-rose-300">Forfait (Absent)</strong> ou <strong className="text-amber-200">Incertaine</strong>. Les équipes avec un match programmé bientôt apparaissent en premier.
+            <strong className="text-orange-300">À quoi ça sert ?</strong> Avant de valider un pari NBA, NFL ou NHL, vérifie ici si un joueur clé de l&apos;équipe est <strong className="text-rose-300">Forfait (Absent)</strong> ou <strong className="text-amber-200">Incertain</strong>. Ces mêmes alertes apparaissent aussi directement sur chaque match dans <strong>Paris Sportifs</strong>.
           </div>
 
           {filteredInjuries.length === 0 ? (
@@ -597,6 +639,13 @@ export const NewsView: React.FC<NewsViewProps> = ({
                     : inj.status === 'DOUBTFUL'
                       ? 'bg-orange-500/20 text-orange-300 border-orange-500/45'
                       : 'bg-amber-500/15 text-amber-200 border-amber-500/35';
+                const showHeadshot = Boolean(inj.headshotUrl && !failedImages[inj.id]);
+                const initials = inj.playerName
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
 
                 return (
                   <div
@@ -605,27 +654,43 @@ export const NewsView: React.FC<NewsViewProps> = ({
                       inj.isPlayingSoon ? 'border-orange-500/35' : ''
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-zinc-300">
-                            {SPORT_META[inj.sport].emoji} {inj.league}
-                          </span>
-                          {inj.isPlayingSoon && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A]/20 border border-[#FF6B1A]/45 text-orange-200 text-[10px] font-bold">
-                              ⏰ Match bientôt
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {showHeadshot ? (
+                          <img
+                            src={inj.headshotUrl}
+                            alt={inj.playerName}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() => markImageFailed(inj.id)}
+                            className="w-11 h-11 rounded-full object-cover bg-[#191B24] border border-white/15 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-full bg-[#191B24] border border-white/15 flex items-center justify-center text-xs font-extrabold text-orange-300 shrink-0">
+                            {initials}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[11px] font-bold text-zinc-300">
+                              {SPORT_META[inj.sport].emoji} {inj.league}
                             </span>
-                          )}
+                            {inj.isPlayingSoon && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A]/20 border border-[#FF6B1A]/45 text-orange-200 text-[10px] font-bold">
+                                ⏰ Match bientôt
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-sm font-extrabold text-white truncate mt-0.5">
+                            {inj.playerName}{' '}
+                            {inj.position && (
+                              <span className="text-xs font-mono font-semibold text-zinc-400">
+                                ({inj.position})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-semibold text-orange-300 truncate">{inj.team}</div>
                         </div>
-                        <div className="text-sm font-extrabold text-white mt-1">
-                          {inj.playerName}{' '}
-                          {inj.position && (
-                            <span className="text-xs font-mono font-semibold text-zinc-400">
-                              ({inj.position})
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs font-semibold text-orange-300">{inj.team}</div>
                       </div>
 
                       <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${stColor}`}>

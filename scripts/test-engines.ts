@@ -6,6 +6,7 @@ import { analyzeSportFixture, generateSmartParlays, isMatchTonight } from '../sr
 import { buildEveningBettingPlan, computeCompoundProjection, computeHedgePlan, scanArbitrageOpportunities } from '../src/engine/gainTools';
 import { buildGoalPlan } from '../src/engine/goalOptimizer';
 import { fetchLiveNewsAndInjuries } from '../src/engine/newsData';
+import { getMarketContextAlerts, getMatchContextAlerts } from '../src/engine/contextAlerts';
 import { EMPTY_VAULT_SECRETS, evaluateAutoPilotCycle } from '../src/engine/brokerEngine';
 import { AutoPilotConfig } from '../src/shared/types';
 
@@ -161,9 +162,19 @@ async function main() {
   const sportNews = newsFeed.items.filter((i) => i.domain === 'SPORT');
   const crashCeoNews = newsFeed.items.filter((i) => i.category === 'CRASH_CEO');
   const injuryNews = newsFeed.items.filter((i) => i.category === 'INJURY' || i.category === 'LINEUP');
+  const withImages = newsFeed.items.filter((i) => Boolean(i.imageUrl));
+  const rawHtmlLeak = newsFeed.items.filter((i) => /<a\s+href=|&lt;a/i.test(i.summary) || /<a\s+href=|&lt;a/i.test(i.title));
+  if (rawHtmlLeak.length > 0) throw new Error(`Raw HTML leaked into news summary: ${rawHtmlLeak[0].summary}`);
+  const headshotsCount = newsFeed.injuries.filter((i) => Boolean(i.headshotUrl)).length;
+  const alertedMatches = analyzedSports.filter((fx) => getMatchContextAlerts(fx, newsFeed).hasRiskAlert);
+  const alertedMarkets = analyzedMarkets.filter((m) => getMarketContextAlerts(m, newsFeed).length > 0);
   console.log(
-    `Live News: ${newsFeed.items.length} articles (Bourse/Crypto: ${bourseNews.length}, Sport: ${sportNews.length}, Chute/CEO: ${crashCeoNews.length}, Blessures/Compos: ${injuryNews.length}) | ESPN Official Injuries: ${newsFeed.injuries.length}`
+    `Live News: ${newsFeed.items.length} articles (${withImages.length} avec images HD, 0 HTML brut) | Bourse/Crypto: ${bourseNews.length}, Sport: ${sportNews.length}, Chute/CEO: ${crashCeoNews.length}, Blessures/Compos: ${injuryNews.length}`
   );
+  console.log(
+    `ESPN Official Injuries: ${newsFeed.injuries.length} (${headshotsCount} photos joueurs) | Contextual Alerts -> ${alertedMatches.length} matchs avec alerte blessure/compo, ${alertedMarkets.length} actions avec alerte chute/actu`
+  );
+  if (withImages.length < 15) throw new Error(`Expected >= 15 news articles with real images, got ${withImages.length}`);
   console.log(`Active News Sources: ${newsFeed.sourcesActive.join(', ')}`);
   for (const n of newsFeed.items.slice(0, 5)) {
     console.log(`  [${n.domain.padEnd(6)}|${n.category.padEnd(12)}] ${n.title.slice(0, 88)} (${n.source})`);
