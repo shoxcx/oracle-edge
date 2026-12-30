@@ -1,12 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
   Bandage,
-  Bot,
-  Layers,
   Newspaper,
-  ShieldCheck,
   Sparkles,
   Target,
   TrendingDown,
@@ -14,14 +11,9 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AppSnapshot, MarketRecommendation, SportFixtureAnalysis } from '../../shared/types';
+import { getMatchContextAlerts } from '../../engine/contextAlerts';
 import { AnimatedValue } from '../components/AnimatedValue';
-import {
-  ActionBadge,
-  formatEur,
-  ReliabilityBadge,
-  SPORT_META,
-  SportBadge,
-} from '../components/Badges';
+import { formatEur, formatMatchDateTime, SPORT_META } from '../components/Badges';
 
 interface OverviewViewProps {
   snapshot: AppSnapshot;
@@ -36,288 +28,329 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onSelectMarket,
   onSelectSport,
-  onOpenCapitalModal,
 }) => {
-  const positionsVal = snapshot.positions.reduce((s, p) => s + p.quantity * p.currentPrice, 0);
-  const marketEquity = snapshot.paperCashEur + positionsVal;
-  const pendingStake = snapshot.sportsBets
-    .filter((b) => b.status === 'PENDING')
-    .reduce((s, b) => s + b.stakeEur, 0);
-  const sportsEquity = snapshot.sportsCashEur + pendingStake;
-  const totalCapital = marketEquity + sportsEquity;
+  const summary = useMemo(() => {
+    const markets = snapshot.markets;
+    const sports = snapshot.sports;
+    const parlays = snapshot.parlayProposals;
+    const newsItems = snapshot.news?.items || [];
+    const injuries = snapshot.news?.injuries || [];
 
-  const progressPct =
-    snapshot.config.targetEur > snapshot.config.budgetEur && snapshot.config.budgetEur > 0
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            ((marketEquity - snapshot.config.budgetEur) /
-              (snapshot.config.targetEur - snapshot.config.budgetEur)) *
-              100
-          )
-        )
-      : 0;
+    const upCount = markets.filter((m) => m.changePct24h > 0).length;
+    const avg24h =
+      markets.length > 0
+        ? Number((markets.reduce((a, m) => a + m.changePct24h, 0) / markets.length).toFixed(2))
+        : 0;
 
-  const topMarkets = snapshot.markets
-    .filter((m) => m.action === 'STRONG_BUY' || m.action === 'BUY')
-    .slice(0, 5);
-  const topSports = snapshot.sports.slice(0, 5);
-  const featuredParlays = snapshot.parlayProposals.slice(0, 3);
-  const valueBetsCount = snapshot.sports.filter((s) => s.bestPick.isValueBet).length;
+    const safeParlaysCount = parlays.filter((p) => p.effectiveWinProbWithPerksPct >= 45).length;
+    const bigOdds5Count = parlays.filter(
+      (p) => p.combinedOdds >= 10 && p.effectiveWinProbWithPerksPct >= 5
+    ).length;
+
+    const topParlay =
+      parlays.find((p) => p.effectiveWinProbWithPerksPct >= 45 && p.plusValuePct >= 20) ||
+      parlays[0] ||
+      null;
+
+    const topMarkets = markets
+      .filter((m) => m.action === 'STRONG_BUY' || m.action === 'BUY')
+      .concat(markets)
+      .filter((m, idx, arr) => arr.findIndex((x) => x.symbol === m.symbol) === idx)
+      .slice(0, 3);
+
+    const topSports = sports.slice(0, 3);
+
+    const breakingNews =
+      newsItems.find((n) => n.category === 'CRASH_CEO' || n.category === 'INJURY') ||
+      newsItems[0] ||
+      null;
+
+    const upcomingInjuriesCount = injuries.filter((i) => i.isPlayingSoon).length;
+
+    return {
+      upCount,
+      marketsCount: markets.length,
+      avg24h,
+      sportsCount: sports.length,
+      parlaysCount: parlays.length,
+      safeParlaysCount,
+      bigOdds5Count,
+      topParlay,
+      topMarkets,
+      topSports,
+      breakingNews,
+      newsCount: newsItems.length,
+      upcomingInjuriesCount,
+    };
+  }, [snapshot]);
 
   return (
-    <div className="space-y-7 max-w-[1540px] mx-auto pb-8">
-      {/* REDSUN-INSPIRED SOLAR HORIZON HERO BANNER */}
-      <section className="solar-arc-banner px-8 py-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/[0.09] px-3 py-1 text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A] text-white font-bold text-[10px]">
-              100% LIVE
-            </span>
-            <span className="text-zinc-300 font-medium">
-              {snapshot.markets.length} actifs réels • {snapshot.sports.length} matchs officiels • 1 € = {snapshot.eurUsdRate} $
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
-            Décisions Quantitatives <br />
-            <span className="bg-gradient-to-r from-white via-orange-200 to-[#FF6B1A] bg-clip-text text-transparent">
-              Propulsées par l&apos;IA.
-            </span>
-          </h1>
-
-          <p className="text-sm text-zinc-400 leading-relaxed max-w-xl">
-            Analyse continue Bourse &amp; Paris Sportifs sur flux temps réel uniquement. Probabilités calibrées, détection Value Bets, avantages bookmakers et contrôle strict du risque.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              onClick={() => onNavigate('sports')}
-              className="btn-solar px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              Explorer les {snapshot.parlayProposals.length} Combinés IA
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => onNavigate('news')}
-              className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition flex items-center gap-1.5"
-            >
-              <Newspaper className="w-3.5 h-3.5 text-orange-400" />
-              News &amp; Blessures Live ({snapshot.news?.items?.length || 0}) →
-            </button>
-            <button
-              onClick={() => onNavigate('analytics')}
-              className="px-4 py-2.5 rounded-full bg-transparent hover:bg-white/[0.06] border border-white/12 text-xs font-medium text-zinc-200 transition"
-            >
-              Statistiques Marchés
-            </button>
-          </div>
+    <div className="max-w-[1220px] mx-auto space-y-10 pb-12 pt-2">
+      {/* 1. CLEAN, SERENE SOLAR-HORIZON HERO */}
+      <section className="solar-arc-banner px-10 py-11 text-center flex flex-col items-center space-y-5">
+        <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] border border-white/[0.09] px-3.5 py-1 text-xs text-zinc-300">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-live-breath" />
+          <span>
+            En direct — {summary.marketsCount} actifs Bourse &amp; {summary.sportsCount} matchs officiels
+          </span>
         </div>
 
-        {/* Hero Right KPI Glass Cluster */}
-        <div className="grid grid-cols-2 gap-3.5 shrink-0 lg:w-[400px] tabular-nums">
-          <div className="rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 p-4">
-            <div className="text-[11px] text-zinc-400">Capital Total Dispo</div>
-            <div className="text-2xl font-extrabold text-white mt-1">{formatEur(totalCapital)}</div>
-            <div className="text-[11px] text-zinc-500 mt-1.5">
-              Bourse {formatEur(marketEquity)} • Sport {formatEur(sportsEquity)}
-            </div>
-          </div>
+        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white max-w-2xl leading-[1.12]">
+          L&apos;essentiel des marchés,{' '}
+          <span className="bg-gradient-to-r from-white via-orange-200 to-[#FF6B1A] bg-clip-text text-transparent">
+            clair et en direct.
+          </span>
+        </h1>
 
-          <div className="rounded-2xl bg-black/45 backdrop-blur-md border border-orange-500/30 p-4">
-            <div className="text-[11px] text-zinc-400">Objectif Bourse</div>
-            <div className="text-2xl font-extrabold text-orange-300 mt-1">
-              {formatEur(snapshot.config.targetEur)}
-            </div>
-            <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FF6B1A] to-amber-300"
-                style={{ width: `${Math.max(4, progressPct)}%` }}
-              />
-            </div>
-          </div>
+        <p className="text-sm sm:text-[15px] text-zinc-400 max-w-lg leading-relaxed">
+          Combinés optimisés, opportunités boursières et alertes blessures ou CEO — sans bruit inutile.
+        </p>
 
-          <div className="rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 p-4">
-            <div className="text-[11px] text-zinc-400">Combinés IA Prêts</div>
-            <div className="text-2xl font-extrabold text-white mt-1">{snapshot.parlayProposals.length}</div>
-            <div className="text-[11px] text-emerald-400 mt-1 font-medium">
-              {valueBetsCount} Value Bets (+EV) live
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 p-4">
-            <div className="text-[11px] text-zinc-400">Statut AutoPilot</div>
-            <div className="text-lg font-extrabold text-white mt-1.5 flex items-center gap-2">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  snapshot.config.enabled ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
-                }`}
-              />
-              {snapshot.config.enabled ? 'ACTIF' : 'EN PAUSE'}
-            </div>
-            <div className="text-[11px] text-zinc-500 mt-1 font-mono">{snapshot.config.broker}</div>
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            onClick={() => onNavigate('sports')}
+            className="btn-solar px-6 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"
+          >
+            <Sparkles className="w-4 h-4" />
+            Voir les Combinés IA
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onNavigate('markets')}
+            className="px-6 py-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-semibold text-white transition"
+          >
+            Explorer la Bourse
+          </button>
         </div>
       </section>
 
       {snapshot.targetReachedBanner && (
-        <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Target className="w-5 h-5 text-emerald-300" />
-            <div>
-              <div className="text-sm font-bold text-emerald-200">
-                Objectif atteint ({formatEur(snapshot.config.targetEur)}) !
-              </div>
-              <div className="text-xs text-emerald-300/80">
-                AutoPilot a sécurisé vos gains et s&apos;est désarmé automatiquement.
-              </div>
-            </div>
+        <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 px-6 py-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-sm text-emerald-200 font-semibold">
+            <Target className="w-5 h-5 text-emerald-300 shrink-0" />
+            Objectif atteint ({formatEur(snapshot.config.targetEur)}) — AutoPilot s&apos;est mis en sécurité.
           </div>
           <button
-            onClick={() => onNavigate('planner')}
-            className="px-4 py-2 rounded-full bg-emerald-500 text-black text-xs font-bold"
+            onClick={() => onNavigate('tools')}
+            className="px-4 py-1.5 rounded-full bg-emerald-500 text-black text-xs font-bold shrink-0"
           >
             Nouvel objectif
           </button>
         </div>
       )}
 
-      {/* Featured AI Combinés Row */}
-      {featuredParlays.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Layers className="w-5 h-5 text-[#FF6B1A]" />
-                Sélection Combinés IA du Moment
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Cote combinée, chances réelles de gain vs perte, et gains calculés sur votre bankroll ({formatEur(snapshot.sportsCashEur)})
-              </p>
-            </div>
-            <button
-              onClick={() => onNavigate('sports')}
-              className="px-4 py-2 rounded-full bg-white/[0.05] hover:bg-orange-500/20 border border-white/10 hover:border-orange-500/40 text-xs font-semibold text-orange-200 flex items-center gap-1.5 transition"
+      {/* 2. THREE CLEAN LIVE PULSE NUMBERS (ZERO CLUTTER) */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 tabular-nums">
+        <button
+          onClick={() => onNavigate('markets')}
+          className="panel-card panel-card-interactive p-6 text-left flex items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5">
+            <div className="text-xs text-zinc-400 font-medium">Bourse aujourd&apos;hui</div>
+            <div
+              className={`text-2xl font-extrabold ${
+                summary.avg24h >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              }`}
             >
-              Voir les {snapshot.parlayProposals.length} combinés <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+              <AnimatedValue
+                value={summary.avg24h}
+                format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`}
+                showDelta={false}
+              />
+            </div>
+            <div className="text-xs text-zinc-500">
+              {summary.upCount} sur {summary.marketsCount} en hausse
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {featuredParlays.map((p) => (
-              <div
-                key={p.id}
-                onClick={() => onNavigate('sports')}
-                className="panel-card panel-card-interactive animate-card-in p-5 cursor-pointer transition flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <ReliabilityBadge grade={p.reliabilityGrade} score={p.reliabilityScore} compact />
-                      <h3 className="text-sm font-bold text-white mt-2">{p.title}</h3>
-                    </div>
-                    <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-xl font-extrabold font-mono text-[#FF8A3D]">
-                        <AnimatedValue value={p.combinedOdds} prefix="@" decimals={2} />
-                      </div>
-                      <div className="text-[11px] font-bold text-emerald-400">
-                        Gain <AnimatedValue value={p.effectiveWinProbWithPerksPct} suffix="%" decimals={1} showDelta={false} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Mini Gain / Loss visual bar */}
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full bg-rose-500/25 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 bar-smooth"
-                        style={{ width: `${Math.min(100, p.effectiveWinProbWithPerksPct)}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[10px] tabular-nums">
-                      <span className="text-emerald-400 font-semibold">Win {p.effectiveWinProbWithPerksPct}%</span>
-                      <span className="text-rose-400/90">Perte {p.combinedLossProbPct}%</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    {p.legs.map((leg) => (
-                      <div
-                        key={leg.pickId}
-                        className="flex items-center justify-between gap-2 text-xs rounded-xl bg-black/40 border border-white/[0.05] px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span>{SPORT_META[leg.sport].emoji}</span>
-                          <span className="text-zinc-200 font-medium truncate">{leg.selection}</span>
-                        </div>
-                        <span className="font-mono text-orange-300 font-bold shrink-0">
-                          @{leg.odds.toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.07] flex items-center justify-between text-xs tabular-nums">
-                  <span className="text-zinc-400">
-                    Mise : <strong className="text-white">{formatEur(p.recommendedStakeEur)}</strong>
-                  </span>
-                  <span className="text-emerald-400 font-bold">
-                    +{formatEur(p.potentialProfitEur)} net
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="w-10 h-10 rounded-2xl bg-white/[0.05] flex items-center justify-center text-orange-400 shrink-0">
+            <TrendingUp className="w-5 h-5" />
           </div>
-        </section>
-      )}
+        </button>
 
-      {/* Two-column Split: Top Bourse + Top Sports */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <button
+          onClick={() => onNavigate('sports')}
+          className="panel-card panel-card-interactive p-6 text-left flex items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5">
+            <div className="text-xs text-zinc-400 font-medium">Combinés IA prêts</div>
+            <div className="text-2xl font-extrabold text-white">{summary.parlaysCount}</div>
+            <div className="text-xs text-zinc-500">
+              {summary.safeParlaysCount} Safe (≥45%) • {summary.bigOdds5Count} Grosses cotes ≥5%
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-white/[0.05] flex items-center justify-center text-orange-400 shrink-0">
+            <Trophy className="w-5 h-5" />
+          </div>
+        </button>
+
+        <button
+          onClick={() => onNavigate('news')}
+          className="panel-card panel-card-interactive p-6 text-left flex items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5">
+            <div className="text-xs text-zinc-400 font-medium">Actualités &amp; Infirmerie</div>
+            <div className="text-2xl font-extrabold text-white">{summary.newsCount} actus</div>
+            <div className="text-xs text-zinc-500">
+              {summary.upcomingInjuriesCount} blessés sur matchs à venir
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-white/[0.05] flex items-center justify-center text-orange-400 shrink-0">
+            <Newspaper className="w-5 h-5" />
+          </div>
+        </button>
+      </section>
+
+      {/* 3. SINGLE BEST SPOTLIGHT PER PILLAR (3 AIRY CARDS) */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Best Combiné */}
+        <div
+          onClick={() => onNavigate('sports')}
+          className="panel-card panel-card-interactive p-6 cursor-pointer flex flex-col justify-between space-y-5"
+        >
+          <div className="space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-orange-400">
+              Meilleur Combiné
+            </div>
+            {summary.topParlay ? (
+              <>
+                <h2 className="text-base font-bold text-white leading-snug">
+                  {summary.topParlay.title}
+                </h2>
+                <div className="flex items-baseline gap-4 pt-1 tabular-nums">
+                  <span className="text-3xl font-black font-mono text-[#FF8A3D]">
+                    <AnimatedValue value={summary.topParlay.combinedOdds} prefix="@" decimals={2} />
+                  </span>
+                  <span className="text-sm font-bold text-emerald-400">
+                    <AnimatedValue
+                      value={summary.topParlay.effectiveWinProbWithPerksPct}
+                      suffix="% Win"
+                      decimals={1}
+                      showDelta={false}
+                    />
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  {summary.topParlay.legs.length} matchs sélectionnés • +{summary.topParlay.plusValuePct}% de plus-value
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-zinc-500">Analyse des matchs en cours...</p>
+            )}
+          </div>
+          <div className="text-xs font-semibold text-zinc-300 flex items-center gap-1 pt-3 border-t border-white/[0.06]">
+            Ouvrir les combinés <ArrowUpRight className="w-3.5 h-3.5 text-orange-400" />
+          </div>
+        </div>
+
+        {/* Top Stock */}
+        <div
+          onClick={() =>
+            summary.topMarkets[0] ? onSelectMarket(summary.topMarkets[0]) : onNavigate('markets')
+          }
+          className="panel-card panel-card-interactive p-6 cursor-pointer flex flex-col justify-between space-y-5"
+        >
+          <div className="space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-emerald-400">
+              Top Opportunité Bourse
+            </div>
+            {summary.topMarkets[0] ? (
+              <>
+                <h2 className="text-base font-bold text-white leading-snug">
+                  {summary.topMarkets[0].name}{' '}
+                  <span className="text-zinc-500 font-mono text-xs">{summary.topMarkets[0].symbol}</span>
+                </h2>
+                <div className="flex items-baseline gap-4 pt-1 tabular-nums">
+                  <span className="text-3xl font-black text-white">
+                    <AnimatedValue value={summary.topMarkets[0].priceEur} format={formatEur} />
+                  </span>
+                  <span
+                    className={`text-sm font-bold ${
+                      summary.topMarkets[0].changePct24h >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {summary.topMarkets[0].changePct24h >= 0 ? '+' : ''}
+                    {summary.topMarkets[0].changePct24h.toFixed(2)}%
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  Note IA {summary.topMarkets[0].compositeScore}/100 • Réussite backtest 1 an :{' '}
+                  {summary.topMarkets[0].backtest.winRate}%
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-zinc-500">Chargement des cours en direct...</p>
+            )}
+          </div>
+          <div className="text-xs font-semibold text-zinc-300 flex items-center gap-1 pt-3 border-t border-white/[0.06]">
+            Voir la fiche complète <ArrowUpRight className="w-3.5 h-3.5 text-orange-400" />
+          </div>
+        </div>
+
+        {/* Breaking News / Injury Spotlight */}
+        <div
+          onClick={() => onNavigate('news')}
+          className="panel-card panel-card-interactive p-6 cursor-pointer flex flex-col justify-between space-y-5"
+        >
+          <div className="space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-rose-400 flex items-center gap-1.5">
+              {summary.breakingNews?.category === 'INJURY' ? (
+                <Bandage className="w-3.5 h-3.5" />
+              ) : (
+                <TrendingDown className="w-3.5 h-3.5" />
+              )}
+              Alerte Live
+            </div>
+            {summary.breakingNews ? (
+              <>
+                <h2 className="text-base font-bold text-white leading-snug line-clamp-3">
+                  {summary.breakingNews.title}
+                </h2>
+                <p className="text-xs text-zinc-400">{summary.breakingNews.source}</p>
+              </>
+            ) : (
+              <p className="text-xs text-zinc-500">Chargement du fil d&apos;actualités...</p>
+            )}
+          </div>
+          <div className="text-xs font-semibold text-zinc-300 flex items-center gap-1 pt-3 border-t border-white/[0.06]">
+            Lire toutes les news <ArrowUpRight className="w-3.5 h-3.5 text-orange-400" />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. MINIMAL 2-COLUMN QUICK LIST (MAX 3 CLEAN ROWS EACH — NO BADGE SOUP) */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="panel-card p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#FF6B1A]" />
-                Meilleurs Placements Bourse (Temps Réel)
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Cours convertis en € • 5 facteurs quantitatifs + Backtest 1 an
-              </p>
-            </div>
+            <h3 className="text-sm font-bold text-white">Actions à suivre</h3>
             <button
               onClick={() => onNavigate('markets')}
-              className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1"
+              className="text-xs text-zinc-400 hover:text-orange-300 transition"
             >
-              Tout voir <ArrowUpRight className="w-3.5 h-3.5" />
+              Tout voir →
             </button>
           </div>
-
-          <div className="space-y-2.5">
-            {topMarkets.map((m) => (
+          <div className="divide-y divide-white/[0.06]">
+            {summary.topMarkets.map((m) => (
               <button
                 key={m.symbol}
                 onClick={() => onSelectMarket(m)}
-                className="w-full text-left rounded-2xl bg-black/35 hover:bg-white/[0.04] border border-white/[0.06] hover:border-orange-500/35 p-4 flex items-center justify-between gap-3 transition"
+                className="w-full py-3.5 flex items-center justify-between gap-4 text-left hover:px-1.5 rounded-lg transition-all"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-bold text-sm text-white">{m.symbol}</span>
-                    <ActionBadge action={m.action} />
-                    <ReliabilityBadge grade={m.reliabilityGrade} compact />
-                  </div>
-                  <div className="text-xs text-zinc-400 truncate mt-1">
-                    {m.name} • Backtest 1A <strong className="text-zinc-200">{m.backtest.winRate}%</strong> (PF {m.backtest.profitFactor}x)
-                  </div>
+                  <div className="text-sm font-bold text-white truncate">{m.name}</div>
+                  <div className="text-xs text-zinc-500 font-mono">{m.symbol}</div>
                 </div>
                 <div className="text-right shrink-0 tabular-nums">
-                  <div className="text-base font-bold text-white">
-                    <AnimatedValue value={m.priceEur} format={formatEur} />
+                  <div className="text-sm font-bold text-white">
+                    <AnimatedValue value={m.priceEur} format={formatEur} showDelta={false} />
                   </div>
-                  <div className="text-xs font-semibold text-emerald-400 mt-0.5">
-                    Prob. <AnimatedValue value={m.winProbability} suffix="%" decimals={1} showDelta={false} />
+                  <div
+                    className={`text-xs font-semibold ${
+                      m.changePct24h >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {m.changePct24h >= 0 ? '+' : ''}
+                    {m.changePct24h.toFixed(2)}%
                   </div>
                 </div>
               </button>
@@ -327,161 +360,54 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         <div className="panel-card p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-[#FF6B1A]" />
-                Meilleurs Matchs Simples (6 Sports)
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Rencontres officielles en direct + avantages bookmakers
-              </p>
-            </div>
+            <h3 className="text-sm font-bold text-white">Prochains matchs</h3>
             <button
               onClick={() => onNavigate('sports')}
-              className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1"
+              className="text-xs text-zinc-400 hover:text-orange-300 transition"
             >
-              Tous les matchs <ArrowUpRight className="w-3.5 h-3.5" />
+              Tout voir →
             </button>
           </div>
-
-          <div className="space-y-2.5">
-            {topSports.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => onSelectSport(s)}
-                className="w-full text-left rounded-2xl bg-black/35 hover:bg-white/[0.04] border border-white/[0.06] hover:border-orange-500/35 p-4 flex items-center justify-between gap-3 transition"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <SportBadge sport={s.sport} />
-                    <ReliabilityBadge grade={s.bestPick.reliabilityGrade} compact />
-                    {s.bestPick.activePerks.slice(0, 1).map((pk) => (
-                      <span
-                        key={pk.id}
-                        className="px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/35 text-orange-300 text-[10px] font-bold"
-                      >
-                        {pk.badge}
+          <div className="divide-y divide-white/[0.06]">
+            {summary.topSports.map((s) => {
+              const dt = formatMatchDateTime(s.startTime, s.status, s.statusDetail);
+              const alert = getMatchContextAlerts(s, snapshot.news);
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => onSelectSport(s)}
+                  className="w-full py-3.5 flex items-center justify-between gap-4 text-left hover:px-1.5 rounded-lg transition-all"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white truncate flex items-center gap-2">
+                      <span>{SPORT_META[s.sport].emoji}</span>
+                      <span className="truncate">
+                        {s.homeTeam} vs {s.awayTeam}
                       </span>
-                    ))}
-                  </div>
-                  <div className="text-sm font-bold text-white truncate mt-1.5">
-                    {s.homeTeam} <span className="text-zinc-500 font-normal">vs</span> {s.awayTeam}
-                  </div>
-                  <div className="text-xs text-orange-300 truncate mt-0.5">{s.bestPick.selection}</div>
-                </div>
-                <div className="text-right shrink-0 tabular-nums">
-                  <div className="text-base font-extrabold font-mono text-white">
-                    <AnimatedValue value={s.bestPick.bookmakerOdds} prefix="@" decimals={2} />
-                  </div>
-                  <div className="text-xs font-semibold text-emerald-400 mt-0.5">
-                    Win <AnimatedValue value={s.bestPick.modelProbability} suffix="%" decimals={1} showDelta={false} />
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Flash News & Injuries + AutoPilot Strip */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="panel-card p-6 xl:col-span-2 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Newspaper className="w-4 h-4 text-[#FF6B1A]" />
-                Flash News Live — Actions, CEO &amp; Blessures Sport
-              </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Infos en direct susceptibles d&apos;impacter vos actions et vos paris aujourd&apos;hui.
-              </p>
-            </div>
-            <button
-              onClick={() => onNavigate('news')}
-              className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1 shrink-0"
-            >
-              Toutes les News <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {(snapshot.news?.items || []).length === 0 ? (
-            <div className="rounded-2xl bg-black/30 border border-white/[0.06] p-5 text-xs text-zinc-400">
-              Chargement des dernières actualités Bourse et infirmerie sportive en direct...
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {(snapshot.news?.items || []).slice(0, 4).map((item) => {
-                const isRisk = item.category === 'CRASH_CEO' || item.category === 'INJURY';
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => onNavigate('news')}
-                    className="text-left rounded-2xl bg-black/35 hover:bg-white/[0.04] border border-white/[0.06] hover:border-orange-500/35 p-3.5 space-y-1.5 transition"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
-                          item.category === 'CRASH_CEO'
-                            ? 'bg-rose-500/20 text-rose-300'
-                            : item.category === 'INJURY'
-                              ? 'bg-orange-500/20 text-orange-200'
-                              : item.category === 'EARNINGS_UP'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-white/[0.08] text-zinc-300'
-                        }`}
-                      >
-                        {item.category === 'CRASH_CEO' && <TrendingDown className="w-3 h-3" />}
-                        {item.category === 'INJURY' && <Bandage className="w-3 h-3" />}
-                        {item.domain === 'SPORT'
-                          ? item.sport
-                            ? `${SPORT_META[item.sport].emoji} ${SPORT_META[item.sport].label}`
-                            : 'Sport'
-                          : item.domain === 'CRYPTO'
-                            ? '₿ Crypto'
-                            : '📈 Bourse'}
-                      </span>
-                      <span className="text-[10px] text-zinc-500 truncate">{item.source}</span>
+                      {alert.shortBadge && (
+                        <span className="text-[10px] font-bold text-rose-300 shrink-0">
+                          {alert.shortBadge}
+                        </span>
+                      )}
                     </div>
-                    <div className={`text-xs font-bold leading-snug line-clamp-2 ${isRisk ? 'text-white' : 'text-zinc-100'}`}>
-                      {item.title}
+                    <div className="text-xs text-zinc-500 mt-0.5">
+                      {dt.label} • {s.bestPick.selection}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="panel-card p-6 flex flex-col justify-between">
-          <div className="space-y-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Bot className="w-4 h-4 text-[#FF6B1A]" />
-              Garde-fous AutoPilot
-            </h3>
-            <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between py-1.5 border-b border-white/[0.06]">
-                <span className="text-zinc-400">Courtier connecté</span>
-                <span className="font-mono font-bold text-orange-300">{snapshot.config.broker}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-white/[0.06]">
-                <span className="text-zinc-400">Seuil fiabilité IA</span>
-                <span className="font-semibold text-white">Grade {snapshot.config.minReliabilityGrade} (≥ {snapshot.config.minWinProbability}%)</span>
-              </div>
-              <div className="flex justify-between py-1.5">
-                <span className="text-zinc-400">Perte max / jour</span>
-                <span className="font-semibold text-rose-400">-{snapshot.config.maxDailyLossPct}%</span>
-              </div>
-            </div>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <div className="text-sm font-extrabold font-mono text-[#FF8A3D]">
+                      <AnimatedValue value={s.bestPick.bookmakerOdds} prefix="@" decimals={2} showDelta={false} />
+                    </div>
+                    <div className="text-xs text-emerald-400 font-semibold">
+                      {s.bestPick.modelProbability}%
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-
-          <button
-            onClick={() => onNavigate('autopilot')}
-            className="mt-4 w-full py-2.5 rounded-full bg-white/[0.06] hover:bg-orange-500/20 border border-white/10 hover:border-orange-500/40 text-xs font-bold text-white flex items-center justify-center gap-2 transition"
-          >
-            <ShieldCheck className="w-4 h-4 text-orange-400" /> Configurer IA &amp; Courtiers
-          </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
