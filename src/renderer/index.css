@@ -11,9 +11,8 @@
     margin: 0;
     padding: 0;
     background:
-      radial-gradient(ellipse 68% 36% at 50% -10%, rgba(255, 107, 26, 0.14), transparent 68%),
-      radial-gradient(ellipse 40% 28% at 85% 105%, rgba(255, 107, 26, 0.06), transparent 65%),
-      #070709;
+      radial-gradient(ellipse 68% 36% at 50% -10%, rgba(255, 107, 26, 0.13), transparent 68%),
+      #09090D;
     color: #f4f4f5;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     overflow: hidden;
@@ -50,25 +49,25 @@
   background: rgba(255, 107, 26, 0.55);
 }
 
-/* REDSUN-inspired carbon-noir surfaces with subtle top hairline & solar accent */
+/* Clean elevated surfaces with crisp separation for effortless scanning */
 .panel-card {
-  background: linear-gradient(180deg, rgba(20, 20, 25, 0.92) 0%, rgba(13, 13, 17, 0.97) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: linear-gradient(180deg, #151620 0%, #101119 100%);
+  border: 1px solid rgba(255, 255, 255, 0.095);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    0 14px 34px -18px rgba(0, 0, 0, 0.85);
-  border-radius: 18px;
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 32px -18px rgba(0, 0, 0, 0.8);
+  border-radius: 20px;
 }
 
 .panel-card-highlight {
   background:
-    radial-gradient(circle at 50% 0%, rgba(255, 107, 26, 0.13), transparent 62%),
-    linear-gradient(180deg, rgba(24, 21, 22, 0.95) 0%, rgba(13, 13, 17, 0.98) 100%);
-  border: 1px solid rgba(255, 107, 26, 0.3);
+    radial-gradient(circle at 50% 0%, rgba(255, 107, 26, 0.14), transparent 62%),
+    linear-gradient(180deg, #19171E 0%, #11121A 100%);
+  border: 1px solid rgba(255, 107, 26, 0.34);
   box-shadow:
     inset 0 1px 0 rgba(255, 148, 82, 0.18),
-    0 16px 42px -18px rgba(255, 107, 26, 0.25);
-  border-radius: 18px;
+    0 16px 40px -18px rgba(255, 107, 26, 0.25);
+  border-radius: 20px;
 }
 
 .btn-solar {

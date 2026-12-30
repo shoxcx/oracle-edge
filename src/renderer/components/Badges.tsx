@@ -74,15 +74,23 @@ export function formatMatchDateTime(
   startTimeIso: string,
   status?: 'UPCOMING' | 'LIVE' | 'FINISHED',
   statusDetail?: string
-): { label: string; isToday: boolean; isTomorrow: boolean; isLive: boolean } {
+): { label: string; isToday: boolean; isTonight: boolean; isTomorrow: boolean; isLive: boolean } {
   const dt = new Date(startTimeIso);
   const now = new Date();
   const isActuallyLive = status === 'LIVE' && dt.getTime() <= now.getTime() + 15 * 60_000;
+
+  // Cutoff for "Ce soir / Cette nuit" = tomorrow 06:30 local (includes late-night NBA/NHL/NFL!)
+  const tonightCutoff = new Date(now);
+  tonightCutoff.setDate(tonightCutoff.getDate() + 1);
+  tonightCutoff.setHours(6, 30, 0, 0);
+  const isTonight =
+    isActuallyLive || (dt.getTime() >= now.getTime() - 3 * 3600_000 && dt.getTime() <= tonightCutoff.getTime());
 
   if (isActuallyLive) {
     return {
       label: statusDetail ? `EN DIRECT • ${statusDetail}` : 'EN DIRECT',
       isToday: true,
+      isTonight: true,
       isTomorrow: false,
       isLive: true,
     };
@@ -96,15 +104,19 @@ export function formatMatchDateTime(
 
   const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (sameDay(dt, now)) {
-    return { label: `Aujourd'hui • ${timeStr}`, isToday: true, isTomorrow: false, isLive: false };
+    return { label: `Ce soir • ${timeStr}`, isToday: true, isTonight: true, isTomorrow: false, isLive: false };
+  }
+  if (sameDay(dt, tomorrow) && dt.getHours() < 7) {
+    return { label: `Cette nuit • ${timeStr}`, isToday: false, isTonight: true, isTomorrow: true, isLive: false };
   }
   if (sameDay(dt, tomorrow)) {
-    return { label: `Demain • ${timeStr}`, isToday: false, isTomorrow: true, isLive: false };
+    return { label: `Demain • ${timeStr}`, isToday: false, isTonight: false, isTomorrow: true, isLive: false };
   }
   const dayStr = dt.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' });
   return {
     label: `${dayStr.charAt(0).toUpperCase() + dayStr.slice(1)} • ${timeStr}`,
     isToday: false,
+    isTonight: false,
     isTomorrow: false,
     isLive: false,
   };

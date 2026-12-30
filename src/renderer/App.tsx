@@ -14,24 +14,24 @@ import { AppSnapshot, MarketRecommendation, SportFixtureAnalysis } from '../shar
 import { OverviewView } from './views/OverviewView';
 import { MarketsView } from './views/MarketsView';
 import { SportsView } from './views/SportsView';
-import { GoalPlannerView } from './views/GoalPlannerView';
+import { MaximizerView } from './views/MaximizerView';
 import { AutoPilotVaultView } from './views/AutoPilotVaultView';
-import { PerformanceView } from './views/PerformanceView';
+import { AnalyticsView } from './views/AnalyticsView';
 import { CapitalSetupModal } from './components/CapitalSetupModal';
 import { QuickSearchModal } from './components/QuickSearchModal';
 import { SplashOverlay } from './components/SplashOverlay';
 import { formatEur } from './components/Badges';
 import oracleLogo from './assets/oracle-o-orange.png';
 
-type TabKey = 'overview' | 'markets' | 'sports' | 'planner' | 'autopilot' | 'performance';
+type TabKey = 'overview' | 'markets' | 'sports' | 'maximizer' | 'analytics' | 'autopilot';
 
 const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'overview', label: 'Accueil' },
   { key: 'markets', label: 'Bourse' },
   { key: 'sports', label: 'Paris Sportifs' },
-  { key: 'planner', label: 'Objectif' },
-  { key: 'autopilot', label: 'AutoPilot & API' },
-  { key: 'performance', label: 'Audit' },
+  { key: 'maximizer', label: 'Maximiser' },
+  { key: 'analytics', label: 'Statistiques' },
+  { key: 'autopilot', label: 'AutoPilot' },
 ];
 
 export default function App() {
@@ -232,11 +232,11 @@ export default function App() {
       </header>
 
       {/* Full-Width Breathable Viewport */}
-      <main className="flex-1 overflow-y-auto px-7 py-6 select-text">
+      <main className="flex-1 overflow-y-auto px-8 py-7 select-text">
         {activeTab === 'overview' && (
           <OverviewView
             snapshot={snapshot}
-            onNavigate={(tab) => setActiveTab(tab as TabKey)}
+            onNavigate={(tab) => setActiveTab((tab === 'planner' ? 'maximizer' : tab) as TabKey)}
             onSelectMarket={(m) => {
               setSelectedMarket(m);
               setActiveTab('markets');
@@ -265,17 +265,17 @@ export default function App() {
             onOpenCapitalModal={() => setShowCapitalModal(true)}
           />
         )}
-        {activeTab === 'planner' && (
-          <GoalPlannerView
+        {activeTab === 'maximizer' && (
+          <MaximizerView
             snapshot={snapshot}
             onSnapshotChange={setSnapshot}
             onNavigate={(tab) => setActiveTab(tab as TabKey)}
           />
         )}
+        {activeTab === 'analytics' && <AnalyticsView snapshot={snapshot} />}
         {activeTab === 'autopilot' && (
           <AutoPilotVaultView snapshot={snapshot} onSnapshotChange={setSnapshot} />
         )}
-        {activeTab === 'performance' && <PerformanceView snapshot={snapshot} />}
       </main>
 
       {/* Modals */}

@@ -1,7 +1,7 @@
 {
   "name": "oracle-edge",
   "productName": "Oracle Edge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Oracle Edge — Analyse quantitative continue Bourse & Paris Sportifs (données 100% réelles, packages bourse, combinés IA & connecteurs courtiers)",
   "main": "dist-electron/main.cjs",
   "repository": {
@@ -51,7 +51,8 @@
       {
         "provider": "github",
         "owner": "shoxcx",
-        "repo": "oracle-edge"
+        "repo": "oracle-edge",
+        "releaseType": "release"
       }
     ],
     "directories": {

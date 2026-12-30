@@ -1071,9 +1071,13 @@ function setupGitHubAutoUpdater() {
   });
 
   if (app.isPackaged) {
+    // Check 4.5s after boot and periodically every 2 hours for new GitHub Releases
     setTimeout(() => {
       autoUpdater.checkForUpdatesAndNotify().catch(() => {});
     }, 4500);
+    setInterval(() => {
+      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    }, 2 * 60 * 60 * 1000);
   }
 }
 

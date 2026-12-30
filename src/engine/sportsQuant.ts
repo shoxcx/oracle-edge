@@ -977,14 +977,45 @@ export function evaluateCustomParlay(
   };
 }
 
-// Massive AI Smart Combinés Proposal Generator (12–18 distinct real-match combinés!)
+// Helper: Is this match playing TONIGHT / THIS NIGHT (live now OR starts before tomorrow 06:30 local time, covering NBA/NHL/NFL late games!)
+export function isMatchTonight(startTimeIso: string, status?: 'UPCOMING' | 'LIVE' | 'FINISHED'): boolean {
+  if (status === 'FINISHED') return false;
+  const now = new Date();
+  const startMs = Date.parse(startTimeIso);
+  if (!Number.isFinite(startMs)) return false;
+  if (status === 'LIVE' && startMs <= now.getTime() + 15 * 60_000) return true;
+
+  // Cutoff: if it's after 06:00 local, "tonight" includes up to tomorrow 06:30 local;
+  // if it's between 00:00 and 06:00 local, "tonight" includes remaining overnight games up to today 06:30 + today's evening games up to tomorrow 06:30.
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() + 1);
+  cutoff.setHours(6, 30, 0, 0);
+
+  return startMs >= now.getTime() - 3 * 3600_000 && startMs <= cutoff.getTime();
+}
+
+export interface ParlayGeneratorOptions {
+  allowedSports?: SportKey[]; // empty or undefined = all sports
+  tonightOnly?: boolean;
+}
+
+// Massive AI Smart Combinés Proposal Generator (dynamically honors allowedSports & tonightOnly!)
 export function generateSmartParlays(
   fixtures: SportFixtureAnalysis[],
   sportsBankrollEur: number,
-  preferredBookmaker: BookmakerId = 'ALL'
+  preferredBookmaker: BookmakerId = 'ALL',
+  options?: ParlayGeneratorOptions
 ): SmartParlayProposal[] {
   const bankroll = Math.max(20, sportsBankrollEur || 200);
-  const pool = fixtures.filter((f) => f.status !== 'FINISHED');
+  const allowedSet =
+    options?.allowedSports && options.allowedSports.length > 0 ? new Set(options.allowedSports) : null;
+
+  const pool = fixtures.filter((f) => {
+    if (f.status === 'FINISHED') return false;
+    if (allowedSet && !allowedSet.has(f.sport)) return false;
+    if (options?.tonightOnly && !isMatchTonight(f.startTime, f.status)) return false;
+    return true;
+  });
   if (pool.length < 2) return [];
 
   const seenSignatures = new Set<string>();

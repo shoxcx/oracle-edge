@@ -107,16 +107,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => onNavigate('markets')}
-              className="px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-xs font-semibold text-white transition"
+              onClick={() => onNavigate('maximizer')}
+              className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition"
             >
-              Scanner Bourse ({topMarkets.length} Achats) →
+              Maximiseur &amp; Plan de Soirée →
             </button>
             <button
-              onClick={onOpenCapitalModal}
-              className="px-4 py-2.5 rounded-full bg-transparent hover:bg-white/[0.05] border border-white/10 text-xs font-medium text-zinc-300 transition flex items-center gap-1.5"
+              onClick={() => onNavigate('analytics')}
+              className="px-4 py-2.5 rounded-full bg-transparent hover:bg-white/[0.06] border border-white/12 text-xs font-medium text-zinc-200 transition"
             >
-              <Wallet className="w-3.5 h-3.5 text-orange-400" /> Ajuster mon capital
+              Statistiques &amp; Graphiques
             </button>
           </div>
         </div>
