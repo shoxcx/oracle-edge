@@ -123,7 +123,7 @@ export default function App() {
   }
 
   if (!snapshot) {
-    return <SplashOverlay version="1.2.0" />;
+    return <SplashOverlay version="1.3.3" />;
   }
 
   const positionsVal = snapshot.positions.reduce((s, p) => s + p.quantity * p.currentPrice, 0);
@@ -184,6 +184,9 @@ export default function App() {
             <span className="text-[16px] font-light tracking-[0.14em] text-zinc-300">CLE</span>
             <span className="text-[16px] font-extrabold tracking-[0.14em] text-[#FF8A3D] ml-1.5">EDGE</span>
             <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B1A] shadow-[0_0_8px_#FF6B1A] ml-0.5 -mt-2.5" />
+            <span className="ml-2 px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[10px] font-mono text-zinc-400">
+              v{snapshot.appVersion}
+            </span>
           </div>
         </button>
 
@@ -225,6 +228,19 @@ export default function App() {
             >
               <AlertOctagon className="w-3.5 h-3.5" /> STOP
             </button>
+          )}
+
+          {(snapshot.updateStatus?.state === 'AVAILABLE' || snapshot.updateStatus?.state === 'DOWNLOADING') && (
+            <div
+              title={snapshot.updateStatus.message}
+              className="px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-200 text-xs font-bold flex items-center gap-1.5 tabular-nums"
+            >
+              <Download className="w-3.5 h-3.5 animate-bounce text-orange-400" />
+              <span>
+                MAJ v{snapshot.updateStatus.availableVersion}{' '}
+                {snapshot.updateStatus.downloadPercent !== undefined ? `${snapshot.updateStatus.downloadPercent}%` : '...'}
+              </span>
+            </div>
           )}
 
           {snapshot.updateStatus?.state === 'READY' && (
