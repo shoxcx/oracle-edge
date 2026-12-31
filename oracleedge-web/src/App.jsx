@@ -14,9 +14,8 @@ import FreePlan from './pages/FreePlan';
 import About from './pages/About';
 import {
   ORACLE_EDGE_LOGO_URL,
-  ORACLE_EDGE_RELEASES_URL,
   ORACLE_EDGE_SITE_URL,
-  triggerOracleEdgeDownload,
+  useOracleEdgeRelease,
 } from './utils/download';
 
 const BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
@@ -24,6 +23,7 @@ const BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 function AppLayout() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const release = useOracleEdgeRelease();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -79,10 +79,14 @@ function AppLayout() {
               <Sparkles size={13} />
               <span>Free • 0€</span>
             </Link>
-            <button onClick={triggerOracleEdgeDownload} className="nav-cta-pill">
+            <a
+              href={release.url}
+              download={release.filename}
+              className="nav-cta-pill"
+            >
               <Download size={14} />
               <span>Installer</span>
-            </button>
+            </a>
             <button
               className="nav-mobile-toggle"
               onClick={() => setMenuOpen(!menuOpen)}
@@ -119,13 +123,15 @@ function AppLayout() {
                 <HelpCircle size={16} />
                 <span>C&apos;est quoi Oracle Edge ?</span>
               </Link>
-              <button
-                onClick={triggerOracleEdgeDownload}
+              <a
+                href={release.url}
+                download={release.filename}
+                onClick={() => setMenuOpen(false)}
                 className="frosted-primary-btn mt-2 w-full"
               >
                 <Download size={15} />
                 <span>Télécharger Gratuitement</span>
-              </button>
+              </a>
             </div>
           )}
         </nav>
@@ -163,8 +169,8 @@ function AppLayout() {
             <Link to="/">Télécharger</Link>
             <Link to="/free">Abonnement Free</Link>
             <Link to="/about">C&apos;est quoi Oracle Edge ?</Link>
-            <a href={ORACLE_EDGE_RELEASES_URL} target="_blank" rel="noreferrer">
-              Releases
+            <a href={release.url} download={release.filename}>
+              Installateur Windows (.exe)
             </a>
             <a href="https://flores-studio.tekao.fr" target="_blank" rel="noreferrer">
               Flores Studio

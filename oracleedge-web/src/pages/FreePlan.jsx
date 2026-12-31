@@ -1,18 +1,20 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Check, ShieldCheck, RefreshCw, Download } from 'lucide-react';
-import { triggerOracleEdgeDownload } from '../utils/download';
+import { useOracleEdgeRelease } from '../utils/download';
 
 const MotionDiv = motion.div;
 
 export default function FreePlan() {
+  const release = useOracleEdgeRelease();
+
   const freeFeatures = [
     'Moteur Bourse 5 facteurs & 6 packages d’investissement',
     '6 sports couverts, Value Bets (+EV) & 20+ combinés IA',
     'Combiné Sur-Mesure & comparateur Winamax, Betclic, Unibet',
     'Alertes marchés, infirmerie live, Hedge & simulations Monte-Carlo',
     'AutoPilot Paper Trading & coffre-fort chiffré Windows (DPAPI)',
-    'Mises à jour automatiques incluses via GitHub Releases',
+    'Mises à jour automatiques incluses sous Windows',
   ];
 
   return (
@@ -65,13 +67,14 @@ export default function FreePlan() {
               </div>
 
               <div>
-                <button
-                  onClick={triggerOracleEdgeDownload}
+                <a
+                  href={release.url}
+                  download={release.filename}
                   className="frosted-primary-btn w-full"
                 >
                   <Download size={15} />
                   <span>Télécharger et profiter gratuitement</span>
-                </button>
+                </a>
                 <p className="text-center text-xs text-white/55 mt-3">
                   Aucun paiement requis — accès complet immédiatement après installation.
                 </p>

@@ -9,11 +9,13 @@ import {
   Lock,
   Download,
 } from 'lucide-react';
-import { triggerOracleEdgeDownload } from '../utils/download';
+import { useOracleEdgeRelease } from '../utils/download';
 
 const MotionDiv = motion.div;
 
 export default function About() {
+  const release = useOracleEdgeRelease();
+
   const infoCards = [
     {
       code: '01',
@@ -129,10 +131,14 @@ export default function About() {
                 scan en direct.
               </p>
             </div>
-            <button onClick={triggerOracleEdgeDownload} className="frosted-primary-btn shrink-0">
+            <a
+              href={release.url}
+              download={release.filename}
+              className="frosted-primary-btn shrink-0"
+            >
               <Download size={16} />
               <span>Télécharger Oracle Edge</span>
-            </button>
+            </a>
           </div>
         </div>
       </section>

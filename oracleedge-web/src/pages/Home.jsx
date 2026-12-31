@@ -10,8 +10,7 @@ import {
 import { Link } from 'react-router-dom';
 import {
   ORACLE_EDGE_LOGO_URL,
-  ORACLE_EDGE_VERSION,
-  triggerOracleEdgeDownload,
+  useOracleEdgeRelease,
 } from '../utils/download';
 
 const MotionDiv = motion.div;
@@ -44,6 +43,8 @@ const MODULES = [
 ];
 
 export default function Home() {
+  const release = useOracleEdgeRelease();
+
   return (
     <MotionDiv
       initial={{ opacity: 0 }}
@@ -77,10 +78,14 @@ export default function Home() {
 
             {/* Primary CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button onClick={triggerOracleEdgeDownload} className="frosted-primary-btn">
+              <a
+                href={release.url}
+                download={release.filename}
+                className="frosted-primary-btn"
+              >
                 <Download size={16} />
                 <span>Télécharger Gratuitement</span>
-              </button>
+              </a>
               <Link to="/free" className="frosted-secondary-btn">
                 <Sparkles size={15} />
                 <span>Abonnement Free</span>
@@ -101,7 +106,7 @@ export default function Home() {
         </div>
 
         <div className="hero-bottom-meta">
-          <span>Oracle Edge v{ORACLE_EDGE_VERSION} • Windows 10 / 11 (64-bit)</span>
+          <span>Oracle Edge v{release.version} • Windows 10 / 11 (64-bit)</span>
           <span>Yahoo Finance, Binance, ESPN &amp; The Odds API</span>
         </div>
       </section>
