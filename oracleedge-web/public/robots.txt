@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flores-studio.tekao.fr/oracleedge/sitemap.xml
